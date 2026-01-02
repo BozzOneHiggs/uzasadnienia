@@ -1170,10 +1170,21 @@
             const openModal = (id) => document.getElementById(id).classList.remove('hidden');
             const closeModal = (id) => document.getElementById(id).classList.add('hidden');
 
-            getEl('zarzadzaj-zmiennymi-btn').onclick = () => { loadZmienne(); openModal('modal-zmienne'); };
+            // ZMIANA: Toggle Logic (Otwórz/Zamknij przyciskiem)
+            const toggleModal = (id, loadFunc) => {
+                const m = getEl(id);
+                if (m.classList.contains('hidden')) {
+                    if (loadFunc) loadFunc();
+                    m.classList.remove('hidden');
+                } else {
+                    m.classList.add('hidden');
+                }
+            };
+
+            getEl('zarzadzaj-zmiennymi-btn').onclick = () => toggleModal('modal-zmienne', loadZmienne);
             getEl('zamknij-zmienne-btn').onclick = () => closeModal('modal-zmienne');
 
-            getEl('zarzadzaj-szablonami-btn').onclick = () => { loadSzablony(); openModal('modal-szablony'); };
+            getEl('zarzadzaj-szablonami-btn').onclick = () => toggleModal('modal-szablony', loadSzablony);
             getEl('zamknij-szablony-btn').onclick = () => closeModal('modal-szablony');
 
             getEl('zarzadzaj-wydane-przez').onclick = () => {

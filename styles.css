@@ -44,8 +44,8 @@ body {
     background-color: var(--md-sys-color-background);
     color: var(--md-sys-color-on-surface);
     font-family: var(--font-family-base);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 13px; /* Reduced from 14px */
+    line-height: 18px; /* Reduced from 20px */
     margin: 0;
     padding: 0;
     -webkit-font-smoothing: antialiased;
@@ -59,6 +59,7 @@ body {
     border: 1px solid transparent; /* Remove visible border, use shadow */
     transition: box-shadow 0.2s ease;
     overflow: hidden; /* For rounded corners */
+    margin-bottom: 0 !important; /* Ensure no extra spacing if added by tailwind */
 }
 
 .bg-white:hover {
@@ -73,8 +74,8 @@ body {
     border-top: 4px solid var(--md-sys-color-primary);
     position: relative;
     z-index: 5;
-    margin-top: 1.5rem;
-    margin-bottom: 1.5rem;
+    margin-top: 1rem; /* Reduced from 1.5rem */
+    margin-bottom: 1rem; /* Reduced from 1.5rem */
 }
 
 .section-highlight .section-header {
@@ -89,13 +90,14 @@ body {
 
 /* === SECTION HEADERS === */
 .section-header {
-    padding: 16px 24px;
+    padding: 8px 16px; /* Reduced from 16px 24px */
     display: flex;
     justify-content: space-between;
     align-items: center;
     cursor: pointer;
     border-bottom: 1px solid var(--md-sys-color-outline);
     background-color: var(--md-sys-color-surface);
+    height: 48px; /* Fixed smaller height */
 }
 
 .section-header:hover {
@@ -103,7 +105,7 @@ body {
 }
 
 .section-header h2 {
-    font-size: 16px;
+    font-size: 14px; /* Reduced from 16px */
     font-weight: 500;
     color: var(--md-sys-color-on-surface);
     margin: 0;
@@ -111,16 +113,16 @@ body {
 }
 
 .section-content {
-    padding: 24px; /* More breathing room */
+    padding: 16px; /* Reduced from 24px */
 }
 
 /* === FORM ELEMENTS (Material Outlined) === */
 label {
     display: block;
     color: var(--md-sys-color-on-surface-variant);
-    font-size: 12px;
+    font-size: 11px; /* Reduced from 12px */
     font-weight: 500;
-    margin-bottom: 4px;
+    margin-bottom: 2px; /* Reduced from 4px */
     margin-left: 4px; /* Align with input text */
 }
 
@@ -129,9 +131,9 @@ input[type="date"],
 select,
 textarea {
     width: 100%;
-    height: 48px; /* Material standard touch target */
-    padding: 0 16px;
-    font-size: 16px; /* Legible size */
+    height: 36px; /* Material standard touch target (Dense) - Reduced from 48px */
+    padding: 0 12px; /* Reduced padding */
+    font-size: 13px; /* Reduced from 16px */
     font-family: var(--font-family-base);
     color: var(--md-sys-color-on-surface);
     background-color: var(--md-sys-color-surface);
@@ -185,10 +187,10 @@ button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 40px; /* Standard height */
-    padding: 0 24px;
+    height: 36px; /* Matches inputs */
+    padding: 0 16px; /* Reduced padding */
     font-family: var(--font-family-base);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 500;
     letter-spacing: 0.1px;
     border: none;
@@ -258,7 +260,7 @@ button:active {
     align-items: center;
     justify-content: space-between;
     padding: 0 24px;
-    z-index: 100;
+    z-index: 2100; /* Higher than modal (2000) to allow toggling via buttons */
 }
 
 /* Sidebars */
@@ -383,6 +385,10 @@ button:active {
 .modal {
     background-color: rgba(0,0,0,0.5); /* Dimmed backdrop */
     backdrop-filter: blur(2px);
+    display: flex; /* Enforce flex layout for centering */
+    align-items: center;
+    justify-content: center;
+    z-index: 2000; /* Ensure it is above everything (navbar is 100, floating windows are z-40) */
 }
 
 .modal > div {
@@ -390,12 +396,19 @@ button:active {
     border-radius: var(--md-sys-shape-corner-large);
     box-shadow: var(--md-sys-elevation-3);
     border: none;
+    max-height: 90vh; /* Ensure it fits in screen */
+    margin: auto; /* Extra insurance for centering */
+}
+
+/* Helper to actually hide it when toggled */
+.modal.hidden {
+    display: none !important;
 }
 
 /* Grid Gap Adjustment via CSS (overriding Tailwind grid-gap if needed,
    but ideally handled in HTML. Here we ensure spacing is consistent) */
 .grid {
-    gap: 24px !important; /* Wider gaps for modern look */
+    gap: 12px !important; /* Reduced from 24px */
 }
 
 /* Large Screen adjustments */
