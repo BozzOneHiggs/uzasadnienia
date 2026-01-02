@@ -1,84 +1,140 @@
 <!DOCTYPE html>
 <html lang="pl">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Generator Uzasadnień</title>
+    <title>Generator Uzasadnień v2.7 (Auto-Declension)</title>
+    <!-- Tailwind CSS Utility Classes -->
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <style>
-        .modal { display: none; }
-        .modal.active { display: flex; }
-        /* Użycie Inter dla lepszej czytelności */
-        body { font-family: "Inter", sans-serif; }
-        /* Ulepszone style dla widżetu zmiennych na dużych ekranach */
-        @media (min-width: 1024px) {
-            #lista-zmiennych-widget {
-                position: sticky;
-                top: 20px;
-                max-height: calc(100vh - 40px); /* 40px marginesu na górze/dole */
-            }
-        }
-    </style>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- Firebase Scripts -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 </head>
-<body class="bg-gray-100 text-gray-800">
-    
-    <!-- PRZYCISK ZARZĄDZAJ ZMIENNYMI (stały, prawy górny róg) -->
-    <button id="zarzadzaj-zmiennymi-btn-fixed" class="fixed top-2 right-2 z-50 py-1 px-3 
-        bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-lg shadow-xl 
-        text-xs sm:text-sm transition duration-150 ease-in-out transform hover:scale-105">
-        Zarządzaj Zmiennymi
-    </button>
 
-    <div class="container mx-auto p-2 sm:p-4">
-        <p id="status-text" class="text-center text-sm sm:text-lg font-semibold mb-4 text-gray-700 pt-8 sm:pt-0">Łączenie...</p>
+<body>
 
-        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            
-            <!-- Główna Kolumna (Dane Wniosku/Decyzji + Uzasadnienie) -->
-            <div class="lg:col-span-3 grid grid-cols-1 gap-4 order-2 lg:order-1">
-                
-                <!-- Sekcja WNIOSEK -->
-                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-lg border border-gray-200">
-                    <h2 class="text-xl sm:text-2xl font-bold mb-3 border-b pb-1 text-gray-800">WNIOSEK</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div class="md:col-span-1 flex items-end space-x-2">
-                            <div class="flex-grow">
-                                <label for="numer-sprawy" class="block text-xs sm:text-sm font-medium text-gray-700">Numer sprawy (numer-sprawy)</label>
-                                <input type="text" id="numer-sprawy" value="ZN.8321." class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+    <!-- TOP NAVBAR -->
+    <nav class="top-navbar">
+        <div class="flex items-center space-x-4">
+            <div class="text-xl font-bold text-blue-600 hidden sm:block"><i
+                    class="fas fa-file-medical-alt mr-2"></i>Generator</div>
+            <button id="toggle-left-sidebar" class="p-2 rounded hover:bg-gray-100 text-gray-600"
+                title="Pokaż/Ukryj Panel Wyszukiwania">
+                <i class="fas fa-bars"></i> <span class="hidden sm:inline">Sprawy</span>
+            </button>
+            <!-- NOWY PRZYCISK: NOWA SPRAWA -->
+            <button id="nowa-sprawa-btn" class="btn-success px-3 py-1 text-sm shadow-sm">
+                <i class="fas fa-plus mr-1"></i> Nowa Sprawa
+            </button>
+            <p id="status-text" class="hidden lg:block text-gray-500 text-sm ml-4">Łączenie...</p>
+        </div>
+
+        <!-- CENTER: Data Check -->
+        <div class="hidden md:flex items-center mx-4">
+            <input type="date" id="data-komisji-check"
+                class="w-40 text-center text-sm border border-gray-300 rounded px-2 py-1 shadow-inner bg-yellow-50 focus:bg-white transition-colors"
+                title="Wybierz datę, aby porównać z polem w formularzu">
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <button id="zarzadzaj-szablonami-btn" class="btn-purple text-xs px-3 py-1 shadow-sm">
+                <i class="fas fa-edit mr-1"></i> Szablony
+            </button>
+            <button id="zarzadzaj-zmiennymi-btn" class="btn-secondary text-xs">
+                <i class="fas fa-cog mr-1"></i> Zmienne
+            </button>
+            <button id="toggle-right-sidebar" class="p-2 rounded hover:bg-gray-100 text-gray-600 border border-gray-300"
+                title="Pokaż/Ukryj Panel Zmiennych">
+                <i class="fas fa-columns"></i> <span class="hidden sm:inline">Panel Zmiennych</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MAIN LAYOUT CONTAINER -->
+    <div class="layout-container">
+
+        <!-- LEFT SIDEBAR: SEARCH (ZMIANA: Dodano klasę 'collapsed') -->
+        <aside id="left-sidebar" class="sidebar collapsed">
+            <div class="sidebar-header">
+                <span><i class="fas fa-search mr-2"></i>Baza Spraw <span id="cases-count"
+                        class="text-xs font-normal text-gray-500 ml-1"></span></span>
+                <button id="refresh-cases-btn" class="text-blue-500 hover:text-blue-700 text-xs"><i
+                        class="fas fa-sync"></i></button>
+            </div>
+            <div class="sidebar-content bg-gray-50">
+                <div class="mb-3">
+                    <label for="search-cases-input" class="sr-only">Szukaj</label>
+                    <div class="relative">
+                        <input type="text" id="search-cases-input" placeholder="Szukaj (nr, nazwisko, data)..."
+                            class="w-full text-sm">
+                    </div>
+                </div>
+
+                <div id="cases-list-container" class="space-y-2">
+                    <p class="text-xs text-gray-500 text-center mt-4">Kliknij ikonę odświeżania, aby pobrać listę spraw.
+                    </p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER CONTENT: FORM -->
+        <main class="main-content">
+            <div class="max-w-5xl mx-auto space-y-4">
+
+                <!-- FORMULARZ GŁÓWNY -->
+                <div class="bg-white">
+                    <div class="section-header" onclick="toggleSection('wniosek-content', this)">
+                        <h2>1. Dane Wniosku i Osoby</h2>
+                        <i class="fas fa-chevron-down text-gray-400 transition-transform transform"></i>
+                    </div>
+                    <div id="wniosek-content" class="section-content grid grid-cols-1 md:grid-cols-4 gap-3">
+
+                        <!-- Wiersz 1: Nr Sprawy i Wiek -->
+                        <div class="md:col-span-2">
+                            <label for="numer-sprawy">Numer sprawy (ID)</label>
+                            <div class="flex space-x-2">
+                                <input type="text" id="numer-sprawy" value="ZN.8321." class="font-mono">
+                                <button id="wyszukaj-btn" class="btn-primary px-3" title="Pobierz dane"><i
+                                        class="fas fa-download"></i></button>
                             </div>
-                            <button id="wyszukaj" class="py-1 px-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 text-sm h-8 mt-1 shadow-md transition duration-150">Wyszukaj</button>
                         </div>
-                        <div>
-                            <label for="data-zlozenia-wniosku" class="block text-xs sm:text-sm font-medium text-gray-700">Data złożenia wniosku (data-zlozenia-wniosku)</label>
-                            <input type="text" id="data-zlozenia-wniosku" placeholder="dd.mm.rrrr" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                        <div class="md:col-span-1">
+                            <label for="wiek">Wiek</label>
+                            <input type="text" id="wiek" readonly>
                         </div>
-                        <div>
-                            <label for="plec" class="block text-xs sm:text-sm font-medium text-gray-700">Pana/Pani (plec)</label>
-                            <select id="plec" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                                <option>Pana</option>
-                                <option>Pani</option>
-                                <option>małoletniego</option>
-                                <option>małoletniej</option>
-                            </select>
+                        <div class="md:col-span-1">
+                            <label for="data-zlozenia-wniosku">Data złożenia</label>
+                            <input type="text" id="data-zlozenia-wniosku" placeholder="dd.mm.rrrr">
                         </div>
-                        <div>
-                            <label for="imie-nazwisko-dopelniacz" class="block text-xs sm:text-sm font-medium text-gray-700">Imię i Nazwisko orzekanego (kogo, czego?) (imie-nazwisko-dopelniacz)</label>
-                            <input type="text" id="imie-nazwisko-dopelniacz" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+
+                        <!-- Wiersz 2: Osoba -->
+                        <div class="md:col-span-2 grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="plec">Osoba (Mianownik)</label>
+                                <select id="plec">
+                                    <option value="Pana">Pana</option>
+                                    <option value="Pani">Pani</option>
+                                    <option value="małoletniego">małoletniego</option>
+                                    <option value="małoletniej">małoletniej</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="plec2">Odmiana (Biernik)</label>
+                                <input type="text" id="plec2" readonly value="Pana">
+                            </div>
                         </div>
-                        <div>
-                            <label for="imie-nazwisko-biernik" class="block text-xs sm:text-sm font-medium text-gray-700">Imię i Nazwisko orzekanego (kogo, co?) (imie-nazwisko-biernik)</label>
-                            <input type="text" id="imie-nazwisko-biernik" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                        </div>
-                        <div>
-                            <label for="opiekun-dopelniacz" class="block text-xs sm:text-sm font-medium text-gray-700">Opiekun (kogo, czego?) (opiekun-dopelniacz)</label>
-                            <input type="text" id="opiekun-dopelniacz" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                        </div>
-                        <div>
-                            <label for="wniosek-zlozony" class="block text-xs sm:text-sm font-medium text-gray-700">Wniosek złożony (wniosek-zlozony)</label>
-                            <select id="wniosek-zlozony" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                        <div class="md:col-span-2">
+                            <label for="wniosek-zlozony">Wniosek złożony jako</label>
+                            <select id="wniosek-zlozony">
                                 <option value="pierwszy raz">pierwszy raz</option>
                                 <option value="przedłużenie">przedłużenie</option>
                                 <option value="pogorszenie">pogorszenie</option>
@@ -87,38 +143,62 @@
                                 <option value="był niezaliczony">był niezaliczony</option>
                             </select>
                         </div>
+
+                        <!-- Wiersz 3: Dane osobowe -->
+                        <div class="md:col-span-2">
+                            <label for="imie-nazwisko-dopelniacz">Imię i Nazwisko (Dopełniacz - kogo?)</label>
+                            <input type="text" id="imie-nazwisko-dopelniacz" placeholder="Jana Kowalskiego">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label for="imie-nazwisko-biernik">Imię i Nazwisko (Biernik - kogo?)</label>
+                            <div class="flex space-x-2">
+                                <input type="text" id="imie-nazwisko-biernik" placeholder="Jana Kowalskiego">
+                                <button id="auto-odmiana-btn" class="btn-primary px-3 py-1 text-xs"
+                                    title="Automatycznie odmień (beta)">
+                                    <i class="fas fa-magic"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label for="opiekun-dopelniacz">Opiekun (Dopełniacz)</label>
+                            <input type="text" id="opiekun-dopelniacz" placeholder="opcjonalne">
+                        </div>
                     </div>
                 </div>
 
-                <!-- Sekcja Poprzednie orzeczenie -->
-                <div id="sekcja-poprzednie-orzeczenie" class="bg-white p-4 sm:p-6 rounded-xl shadow-lg border border-gray-200 hidden">
-                    <h2 class="text-xl sm:text-2xl font-bold mb-3 border-b pb-1 text-gray-800">POPPRZEDNIE ORZECZENIE</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                            <label for="rodzaj-decyzji" class="block text-xs sm:text-sm font-medium text-gray-700">Rodzaj decyzji (rodzaj-decyzji)</label>
-                            <select id="rodzaj-decyzji" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                <div id="sekcja-poprzednie-orzeczenie" class="bg-white hidden">
+                    <div class="section-header" onclick="toggleSection('poprzednie-content', this)">
+                        <h2>2. Poprzednie Orzeczenie</h2>
+                        <i class="fas fa-chevron-down text-gray-400 transition-transform transform"></i>
+                    </div>
+                    <div id="poprzednie-content" class="section-content grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div class="md:col-span-1">
+                            <label for="rodzaj-decyzji">Rodzaj dokumentu</label>
+                            <select id="rodzaj-decyzji">
                                 <option>orzeczenia Nr</option>
                                 <option>wyroku w imieniu Rzeczpospolitej Polskiej o Sygn. Akt</option>
                             </select>
                         </div>
-                        <div>
-                            <label for="wydane-przez-lista" class="block text-xs sm:text-sm font-medium text-gray-700">Wydane przez (wydane-przez-lista)</label>
-                            <div class="flex items-center">
-                                <select id="wydane-przez-lista" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150"></select>
-                                <button id="zarzadzaj-wydane-przez" class="ml-2 py-1 px-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 text-sm shadow-md transition duration-150">Zarządzaj</button>
+                        <div class="md:col-span-1">
+                            <label for="numer-starego-orzeczenia">Numer</label>
+                            <input type="text" id="numer-starego-orzeczenia">
+                        </div>
+                        <div class="md:col-span-1">
+                            <label for="data-starego-orzeczenia">Data wydania</label>
+                            <input type="text" id="data-starego-orzeczenia" placeholder="dd.mm.rrrr">
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label for="wydane-przez-lista">Wydane przez</label>
+                            <div class="flex space-x-2">
+                                <select id="wydane-przez-lista" class="flex-1"></select>
+                                <button id="zarzadzaj-wydane-przez" class="btn-primary text-xs px-2">Edytuj</button>
                             </div>
                         </div>
-                        <div>
-                            <label for="numer-starego-orzeczenia" class="block text-xs sm:text-sm font-medium text-gray-700">Numer starego orzeczenia (numer-starego-orzeczenia)</label>
-                            <input type="text" id="numer-starego-orzeczenia" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                        </div>
-                        <div>
-                            <label for="data-starego-orzeczenia" class="block text-xs sm:text-sm font-medium text-gray-700">Data starego orzeczenia (data-starego-orzeczenia)</label>
-                            <input type="text" id="data-starego-orzeczenia" placeholder="dd.mm.rrrr" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                        </div>
-                        <div>
-                            <label for="stopien-starego-orzeczenia" class="block text-xs sm:text-sm font-medium text-gray-700">Stopień starego orzeczenia (stopien-starego-orzeczenia)</label>
-                            <select id="stopien-starego-orzeczenia" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+
+                        <div class="md:col-span-1">
+                            <label for="stopien-starego-orzeczenia">Poprzedni stopień</label>
+                            <select id="stopien-starego-orzeczenia">
                                 <option>lekkiego stopnia niepełnosprawności</option>
                                 <option>umiarkowanego stopnia niepełnosprawności</option>
                                 <option>znacznego stopnia niepełnosprawności</option>
@@ -127,56 +207,76 @@
                                 <option>nie zaliczono dziecko</option>
                             </select>
                         </div>
-                        <div class="flex items-center space-x-2">
-                            <label for="waznosc-starego-data" class="block text-xs sm:text-sm font-medium text-gray-700">Ważność starego orzeczenia (waznosc-starego-data)</label>
-                            <input type="text" id="waznosc-starego-data" placeholder="dd.mm.rrrr" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 flex-grow transition duration-150">
-                            <input type="checkbox" id="waznosc-starego-trwale" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
-                            <label for="waznosc-starego-trwale" class="block text-xs sm:text-sm text-gray-900 whitespace-nowrap">Na stałe</label>
+                        <div class="md:col-span-2 flex items-end space-x-2">
+                            <div class="flex-1">
+                                <label for="waznosc-starego-data">Data ważności</label>
+                                <input type="text" id="waznosc-starego-data" placeholder="dd.mm.rrrr">
+                            </div>
+                            <div class="pb-2">
+                                <label class="inline-flex items-center">
+                                    <input type="checkbox" id="waznosc-starego-trwale">
+                                    <span class="ml-2 text-sm">Na stałe</span>
+                                </label>
+                            </div>
                         </div>
+
+                        <div id="container-utrata-waznosci"
+                            class="md:col-span-3 bg-red-50 p-2 rounded border border-red-100 hidden">
+                            <label for="utrata-waznosci" class="text-red-700">Utrata ważności (Auto)</label>
+                            <input type="text" id="utrata-waznosci" readonly class="bg-white text-red-700 font-bold">
+                        </div>
+                        <!-- Usunięto stąd sekcję pogorszenie-w-ramach -->
                     </div>
                 </div>
 
-                <!-- Sekcja Decyzja -->
-                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-lg border border-gray-200">
-                    <h2 class="text-xl sm:text-2xl font-bold mb-3 border-b pb-1 text-gray-800">DECYZJA</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                            <label for="data-komisji" class="block text-xs sm:text-sm font-medium text-gray-700">Data komisji (data-komisji)</label>
-                            <input type="text" id="data-komisji" placeholder="dd.mm.rrrr" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                <!-- ZMIANA: Dodano klasę section-highlight -->
+                <div class="bg-white section-highlight">
+                    <div class="section-header" onclick="toggleSection('decyzja-content', this)">
+                        <h2>3. Aktualna Decyzja i Uzasadnienie</h2>
+                        <i class="fas fa-chevron-down text-gray-400 transition-transform transform"></i>
+                    </div>
+                    <div id="decyzja-content" class="section-content grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div class="md:col-span-1">
+                            <label for="data-komisji">Data komisji</label>
+                            <input type="text" id="data-komisji" placeholder="dd.mm.rrrr">
                         </div>
-                        <div>
-                            <label for="specjalista" class="block text-xs sm:text-sm font-medium text-gray-700">Specjalista (specjalista)</label>
-                            <select id="specjalista" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                        <div class="md:col-span-1">
+                            <label for="specjalista">Specjalista</label>
+                            <select id="specjalista">
                                 <option>doradca zawodowy</option>
                                 <option>pedagog</option>
                                 <option>psycholog</option>
                                 <option>pracownik socjalny</option>
                             </select>
                         </div>
-                        
-                        <!-- Daty zaświadczeń - użycie grid-cols-1 dla lepszej kompaktowości -->
-                        <div class="md:col-span-2">
-                            <label class="block text-xs sm:text-sm font-medium text-gray-700">Daty zaświadczeń lekarskich (daty-zaswiadczen)</label>
-                            <div id="daty-zaswiadczen-lekarskich-kontener" class="grid grid-cols-1 gap-2">
-                                 <!-- Pola daty są dodawane dynamicznie -->
+
+                        <div class="md:col-span-2 grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="daty-zaswiadczen">Daty zaświadczeń</label>
+                                <input type="text" id="daty-zaswiadczen">
                             </div>
-                            <button id="dodaj-date-zaswiadczenia" class="mt-2 py-1 px-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs shadow-md transition duration-150">Dodaj datę</button>
-                        </div>
-                        
-                        <div class="flex flex-col space-y-2 pt-2 md:pt-0">
-                            <div class="flex items-center">
-                                <input type="checkbox" id="zaocznie" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
-                                <label for="zaocznie" class="ml-2 block text-sm text-gray-900">Zaocznie (zaocznie)</label>
-                            </div>
-                            <div class="flex items-center">
-                                <input type="checkbox" id="odmowa-wydania" class="h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded">
-                                <label for="odmowa-wydania" class="ml-2 block text-sm text-gray-900">Odmowa wydania orzeczenia (odmowa-wydania)</label>
+                            <div>
+                                <label for="zaswiadczenia">Forma</label>
+                                <input type="text" id="zaswiadczenia" readonly>
                             </div>
                         </div>
 
-                        <div>
-                            <label for="zaliczono-do" class="block text-xs sm:text-sm font-medium text-gray-700">Zaliczono do (zaliczono-do)</label>
-                            <select id="zaliczono-do" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                        <!-- Status checkboxy -->
+                        <div class="md:col-span-4 flex flex-wrap gap-4 p-2 bg-gray-50 rounded border border-gray-200">
+                            <label class="inline-flex items-center">
+                                <input type="checkbox" id="zaocznie">
+                                <span class="ml-2 text-sm">Zaocznie</span>
+                            </label>
+                            <label class="inline-flex items-center">
+                                <input type="checkbox" id="odmowa-wydania">
+                                <span class="ml-2 text-sm">Odmowa wydania</span>
+                            </label>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label for="zaliczono-do">Zaliczono do stopnia</label>
+                            <select id="zaliczono-do">
+                                <option value=""></option>
                                 <option>lekkiego stopnia niepełnosprawności</option>
                                 <option>umiarkowanego stopnia niepełnosprawności</option>
                                 <option>znacznego stopnia niepełnosprawności</option>
@@ -185,1144 +285,1289 @@
                                 <option>nie zaliczono dziecko</option>
                             </select>
                         </div>
-                        <!-- Checkboxy punktów (w jednej kolumnie na urządzeniach mobilnych) -->
-                        <div class="grid grid-cols-3 gap-2 col-span-1 md:col-span-2">
-                            <div class="flex items-center pt-2">
-                                <input type="checkbox" id="punkt1-checkbox" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
-                                <label for="punkt1-checkbox" class="ml-2 block text-xs sm:text-sm text-gray-900 whitespace-nowrap">Punkt 1 (punkt1)</label>
+                        <div class="md:col-span-2 flex items-end space-x-2">
+                            <div class="flex-1">
+                                <label for="waznosc-nowego-data">Ważność orzeczenia</label>
+                                <input type="text" id="waznosc-nowego-data" placeholder="dd.mm.rrrr">
                             </div>
-                            <div class="flex items-center pt-2">
-                                <input type="checkbox" id="punkt7" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
-                                <label for="punkt7" class="ml-2 block text-xs sm:text-sm text-gray-900 whitespace-nowrap">Punkt 7 (punkt7)</label>
-                            </div>
-                            <div class="flex items-center pt-2">
-                                <input type="checkbox" id="punkt8" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
-                                <label for="punkt8" class="ml-2 block text-xs sm:text-sm text-gray-900 whitespace-nowrap">Punkt 8 (punkt8)</label>
+                            <div class="pb-2">
+                                <label class="inline-flex items-center">
+                                    <input type="checkbox" id="waznosc-nowego-trwale">
+                                    <span class="ml-2 text-sm">Na stałe</span>
+                                </label>
                             </div>
                         </div>
-                        
-                        <div class="flex items-center space-x-2">
-                            <label for="waznosc-nowego-data" class="block text-xs sm:text-sm font-medium text-gray-700">Ważność orzeczenia (waznosc-nowego-data)</label>
-                            <input type="text" id="waznosc-nowego-data" placeholder="dd.mm.rrrr" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 flex-grow transition duration-150">
-                            <input type="checkbox" id="waznosc-nowego-trwale" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
-                            <label for="waznosc-nowego-trwale" class="block text-xs sm:text-sm text-gray-900 whitespace-nowrap">Na stałe</label>
+
+                        <!-- Wskazania i Symbole -->
+                        <div class="md:col-span-2 border border-gray-200 rounded p-2">
+                            <label class="mb-2 block border-b pb-1">Wskazania</label>
+                            <div class="flex gap-4">
+                                <label class="inline-flex items-center"><input type="checkbox"
+                                        id="punkt1-checkbox"><span class="ml-1 text-sm font-normal">Pkt 1</span></label>
+                                <label class="inline-flex items-center"><input type="checkbox" id="punkt7"><span
+                                        class="ml-1 text-sm font-normal">Pkt 7</span></label>
+                                <label class="inline-flex items-center"><input type="checkbox" id="punkt8"><span
+                                        class="ml-1 text-sm font-normal">Pkt 8</span></label>
+                            </div>
                         </div>
-                         <div>
-                            <label class="block text-xs sm:text-sm font-medium text-gray-700">Symbole</label>
+                        <div class="md:col-span-2 border border-gray-200 rounded p-2">
+                            <label class="mb-2 block border-b pb-1">Symbole przyczyn</label>
                             <div class="grid grid-cols-3 gap-2">
-                                 <select id="symbol-1" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                                    <option></option> <option>01-U</option> <option>02-P</option> <option>03-L</option> <option>04-O</option> <option>05-R</option> <option>06-E</option> <option>07-S</option> <option>08-T</option> <option>09-M</option> <option>10-N</option> <option>11-I</option> <option>12-C</option>
-                                 </select>
-                                 <select id="symbol-2" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                                     <option></option> <option>01-U</option> <option>02-P</option> <option>03-L</option> <option>04-O</option> <option>05-R</option> <option>06-E</option> <option>07-S</option> <option>08-T</option> <option>09-M</option> <option>10-N</option> <option>11-I</option> <option>12-C</option>
-                                 </select>
-                                 <select id="symbol-3" class="mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
-                                    <option></option> <option>01-U</option> <option>02-P</option> <option>03-L</option> <option>04-O</option> <option>05-R</option> <option>06-E</option> <option>07-S</option> <option>08-T</option> <option>09-M</option> <option>10-N</option> <option>11-I</option> <option>12-C</option>
-                                 </select>
+                                <select id="symbol-1">
+                                    <option></option>
+                                    <option>01-U</option>
+                                    <option>02-P</option>
+                                    <option>03-L</option>
+                                    <option>04-O</option>
+                                    <option>05-R</option>
+                                    <option>06-E</option>
+                                    <option>07-S</option>
+                                    <option>08-T</option>
+                                    <option>09-M</option>
+                                    <option>10-N</option>
+                                    <option>11-I</option>
+                                    <option>12-C</option>
+                                </select>
+                                <select id="symbol-2">
+                                    <option></option>
+                                    <option>01-U</option>
+                                    <option>02-P</option>
+                                    <option>03-L</option>
+                                    <option>04-O</option>
+                                    <option>05-R</option>
+                                    <option>06-E</option>
+                                    <option>07-S</option>
+                                    <option>08-T</option>
+                                    <option>09-M</option>
+                                    <option>10-N</option>
+                                    <option>11-I</option>
+                                    <option>12-C</option>
+                                </select>
+                                <select id="symbol-3">
+                                    <option></option>
+                                    <option>01-U</option>
+                                    <option>02-P</option>
+                                    <option>03-L</option>
+                                    <option>04-O</option>
+                                    <option>05-R</option>
+                                    <option>06-E</option>
+                                    <option>07-S</option>
+                                    <option>08-T</option>
+                                    <option>09-M</option>
+                                    <option>10-N</option>
+                                    <option>11-I</option>
+                                    <option>12-C</option>
+                                </select>
                             </div>
+                        </div>
+
+                        <!-- Przeniesiono tutaj -->
+                        <div id="sekcja-pogorszenie-w-ramach"
+                            class="md:col-span-4 bg-yellow-50 p-2 rounded border border-yellow-100 hidden">
+                            <label for="pogorszenie-w-ramach">Pogorszenie w ramach</label>
+                            <input type="text" id="pogorszenie-w-ramach" placeholder="Wpisz szczegóły pogorszenia...">
                         </div>
                     </div>
                 </div>
 
-                <!-- Sekcja Przyciski Główne (zostawiam tylko Zapisz) -->
-                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-lg flex justify-center gap-4 border border-gray-200">
-                     <button id="zapisz" class="py-2 px-6 bg-gradient-to-r from-green-500 to-green-600 text-white font-bold rounded-lg hover:from-green-600 hover:to-green-700 text-sm shadow-lg transition duration-150">Zapisz</button>
+                <!-- Action Bar -->
+                <div
+                    class="flex justify-between items-center bg-white p-3 rounded shadow-sm sticky bottom-0 border-t z-10">
+                    <div class="text-xs text-gray-500">Upewnij się, że dane są poprawne przed zapisem.</div>
+                    <button id="zapisz" class="btn-success px-8 py-2 shadow-lg"><i class="fas fa-save mr-2"></i>ZAPISZ
+                        DANE</button>
                 </div>
 
-                <!-- Sekcja Uzasadnienie -->
-                <div class="bg-white p-4 sm:p-6 rounded-xl shadow-2xl border-2 border-indigo-400">
-                    <h2 class="text-xl sm:text-2xl font-bold mb-3 border-b pb-1 text-gray-800">UZASADNIENIE</h2>
-                    <div class="flex justify-end mb-3">
-                        <button id="zarzadzaj-szablonami-btn" class="py-1 px-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg text-sm shadow-md transition duration-150">Zarządzaj Szablonami</button>
+
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: VARIABLES (ZMIANA: Dodano klasę 'collapsed') -->
+        <aside id="right-sidebar" class="sidebar right collapsed">
+            <div class="sidebar-header">
+                <span><i class="fas fa-code mr-2"></i>Podgląd Zmiennych</span>
+            </div>
+            <div id="zmienne-widget-content" class="sidebar-content space-y-3 text-xs">
+                <p class="text-gray-400 italic">Ładowanie...</p>
+            </div>
+            <div class="p-3 bg-gray-50 border-t text-xs text-gray-500">
+                Automatyczny podgląd wartości.
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- FLOATING GENERATED TEXT WINDOW (LEFT) -->
+    <div id="floating-generated-text"
+        class="hidden xl:block bg-white border border-gray-200 shadow-lg rounded-lg p-2 fixed left-4 top-64 z-40 opacity-90 hover:opacity-100 transition-opacity">
+        <h3 class="font-bold text-gray-700 border-b pb-1 mb-1 text-[10px] uppercase tracking-wider">Wygenerowane
+            Uzasadnienie</h3>
+        <textarea id="wygenerowane-uzasadnienie" rows="25" readonly
+            class="w-full p-1 border-0 rounded cursor-pointer hover:bg-blue-50 transition-colors text-[10px] leading-snug resize-none focus:outline-none focus:ring-0 bg-transparent"
+            title="Kliknij, aby skopiować" placeholder="Tutaj pojawi się tekst uzasadnienia..."></textarea>
+    </div>
+
+    <!-- FLOATING INFO WINDOW (MOVED TO LEFT, ABOVE GENERATED TEXT) -->
+    <div id="floating-info-window"
+        class="hidden xl:block bg-white border border-gray-200 shadow-lg rounded-lg p-4 fixed left-4 top-24 z-40 opacity-90 hover:opacity-100 transition-opacity text-xs">
+        <h3 class="font-bold text-gray-700 border-b pb-2 mb-2 uppercase tracking-wider">Podgląd Danych</h3>
+        <div class="grid grid-cols-3 gap-4">
+            <div>
+                <span class="block text-gray-500 text-[10px] uppercase">Numer sprawy</span>
+                <span id="info-numer-sprawy" class="font-mono font-bold text-blue-600 block truncate">-</span>
+            </div>
+            <div>
+                <span class="block text-gray-500 text-[10px] uppercase">Płeć</span>
+                <span id="info-plec" class="font-semibold block">-</span>
+            </div>
+            <div>
+                <span class="block text-gray-500 text-[10px] uppercase">Imię i Nazwisko (Dop.)</span>
+                <span id="info-imie-nazwisko" class="font-semibold block truncate">-</span>
+            </div>
+            <div>
+                <span class="block text-gray-500 text-[10px] uppercase">Data komisji</span>
+                <span id="info-data-komisji" class="font-semibold block">-</span>
+            </div>
+            <div>
+                <span class="block text-gray-500 text-[10px] uppercase">Specjalista</span>
+                <span id="info-specjalista" class="font-semibold block truncate">-</span>
+            </div>
+            <div>
+                <span class="block text-gray-500 text-[10px] uppercase">Wniosek złożony</span>
+                <span id="info-wniosek-zlozony" class="font-semibold block truncate">-</span>
+            </div>
+            <div class="col-span-3">
+                <span class="block text-gray-500 text-[10px] uppercase">Zaliczono do</span>
+                <span id="info-zaliczono-do" class="font-semibold block leading-tight">-</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast-notification"
+        class="fixed bottom-5 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg z-50 opacity-0 hidden transition-opacity duration-300 flex items-center">
+        <i class="fas fa-check-circle text-green-400 mr-2"></i>
+        <span id="toast-message">Skopiowano do schowka!</span>
+    </div>
+
+
+    <!-- MODALE (Ukryte domyślnie) -->
+    <!-- Modal Szablony -->
+    <div id="modal-szablony" class="modal fixed inset-0 items-center justify-center bg-black bg-opacity-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-11/12 md:w-3/4 lg:w-1/2 flex flex-col max-h-screen">
+            <div class="p-4 border-b flex justify-between items-center bg-gray-50 rounded-t-lg">
+                <h3 class="font-bold">Zarządzaj Szablonami</h3>
+                <button id="zamknij-szablony-btn" class="text-gray-500 hover:text-gray-700"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto flex-1">
+                <div class="h-48 overflow-y-auto border rounded mb-4 bg-gray-50 p-2" id="lista-szablonow"></div>
+                <div class="space-y-2 border-t pt-4">
+                    <input type="hidden" id="szablon-id">
+                    <input type="text" id="szablon-nazwa" placeholder="Nazwa szablonu" class="w-full font-bold">
+                    <div class="bg-blue-50 p-2 rounded text-xs">
+                        <div class="grid grid-cols-7 gap-2 items-center mb-1">
+                            <input type="text" id="szablon-warunek-1" placeholder="Warunek 1 (np. {plec} == 'Pana')"
+                                class="col-span-3">
+                            <select id="szablon-operator-1" class="col-span-1">
+                                <option value=""></option>
+                                <option value="AND">AND</option>
+                                <option value="OR">OR</option>
+                            </select>
+                            <input type="text" id="szablon-warunek-2" placeholder="Warunek 2" class="col-span-3">
+                            <!-- Opcjonalnie trzeci warunek... uproszczone dla UI -->
+                            <div class="hidden"><input type="text" id="szablon-warunek-3"><select
+                                    id="szablon-operator-2"></select></div>
+                        </div>
+                        <p class="text-gray-500">Użyj <code>{nazwa_pola} == 'wartość'</code>.</p>
                     </div>
-                    <!-- Dodanie nasłuchiwania na click dla kopiowania -->
-                    <textarea id="wygenerowane-uzasadnienie" rows="15" class="mt-1 block w-full border-2 border-indigo-200 rounded-lg shadow-inner py-2 px-3 bg-gray-50 text-sm cursor-pointer text-gray-900 focus:border-indigo-500 transition duration-150" readonly placeholder="Kliknij, aby skopiować uzasadnienie do schowka."></textarea>
+                    <textarea id="szablon-tekst" placeholder="Treść szablonu... Użyj [if]...[endif] oraz {zmienne}."
+                        rows="6" class="w-full font-mono text-sm"></textarea>
                 </div>
             </div>
-
-            <!-- Prawa Kolumna (Lista Zmiennych) -->
-            <div id="lista-zmiennych-widget" class="lg:col-span-1 order-1 lg:order-2 bg-white p-4 rounded-xl shadow-lg border border-gray-200">
-                <h2 class="text-lg font-bold mb-3 border-b pb-1 text-gray-800">Dostępne Zmienne Niestandardowe</h2>
-                <div id="zmienne-widget-content" class="space-y-2">
-                    <p class="text-sm text-gray-500">Brak zmiennych lub ładowanie...</p>
-                </div>
-                <div class="mt-4 border-t pt-2">
-                    <h3 class="text-sm font-semibold text-gray-700">Zmienne Systemowe (przykłady):</h3>
-                    <p class="text-xs text-gray-500">**data-zlozenia-wniosku**, **plec**, **imie-nazwisko-dopelniacz**, **zaliczono-do**, **punkt7** (true/false), **daty-zaswiadczen** (lista), itd.</p>
-                </div>
+            <div class="p-4 border-t bg-gray-50 rounded-b-lg flex justify-end">
+                <button id="zapisz-szablon-btn" class="btn-success px-4 py-2">Zapisz</button>
             </div>
         </div>
     </div>
 
-    <!-- Modal Zarządzania Szablonami Uzasadnień -->
-    <div id="modal-szablony" class="modal fixed inset-0 bg-gray-900 bg-opacity-80 items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-11/12 md:w-2/3 lg:w-1/2 p-4 sm:p-6">
-            <h3 class="text-xl sm:text-2xl font-bold mb-4 text-gray-800">Zarządzaj Szablonami Uzasadnień</h3>
-            <div class="max-h-80 sm:max-h-96 overflow-y-auto" id="lista-szablonow"></div>
-            <div class="mt-4 border-t pt-4">
-                <input type="hidden" id="szablon-id">
-                <input type="text" id="szablon-nazwa" placeholder="Nazwa szablonu" class="block w-full border-gray-300 rounded-lg shadow-sm mb-2 p-2 text-sm focus:border-indigo-500">
-                
-                <!-- ZMIENIONE POLA WERYFIKACJI -->
-                <div class="grid grid-cols-7 gap-1 items-center mb-2">
-                    <input type="text" id="szablon-warunek-1" placeholder="Warunek 1" class="col-span-3 border-gray-300 rounded-lg shadow-sm p-2 text-sm focus:border-indigo-500">
-                    
-                    <select id="szablon-operator-1" class="col-span-1 border-gray-300 rounded-lg shadow-sm p-2 text-sm focus:border-indigo-500">
-                        <option value=""></option>
-                        <option value="AND">AND</option>
-                        <option value="OR">OR</option>
-                        <option value="XOR">XOR</option>
-                    </select>
-
-                    <input type="text" id="szablon-warunek-2" placeholder="Warunek 2" class="col-span-3 border-gray-300 rounded-lg shadow-sm p-2 text-sm focus:border-indigo-500">
-                    
-                    <select id="szablon-operator-2" class="col-span-1 col-start-4 border-gray-300 rounded-lg shadow-sm p-2 text-sm focus:border-indigo-500">
-                        <option value=""></option>
-                        <option value="AND">AND</option>
-                        <option value="OR">OR</option>
-                        <option value="XOR">XOR</option>
-                    </select>
-                    
-                    <input type="text" id="szablon-warunek-3" placeholder="Warunek 3" class="col-span-3 border-gray-300 rounded-lg shadow-sm p-2 text-sm focus:border-indigo-500">
+    <!-- Modal Zmienne (Pełne zarządzanie) -->
+    <div id="modal-zmienne" class="modal fixed inset-0 items-center justify-center bg-black bg-opacity-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-11/12 md:w-1/2 flex flex-col max-h-screen">
+            <div class="p-4 border-b flex justify-between items-center bg-gray-50 rounded-t-lg">
+                <h3 class="font-bold">Edytor Zmiennych</h3>
+                <button id="zamknij-zmienne-btn" class="text-gray-500 hover:text-gray-700"><i
+                        class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto flex-1">
+                <input type="text" id="zmienne-szukaj" placeholder="Szukaj zmiennej..." class="w-full mb-3">
+                <div class="h-64 overflow-y-auto border rounded mb-4 bg-gray-50 p-2" id="lista-zmiennych"></div>
+                <div class="space-y-2 border-t pt-4">
+                    <input type="hidden" id="zmienna-id">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="zmienna-nazwa" placeholder="Nazwa (np. _lekarz)">
+                        <input type="text" id="zmienna-opis" placeholder="Opis">
+                    </div>
+                    <textarea id="zmienna-wartosc"
+                        placeholder="Wartość zmiennej (może zawierać logikę [if] i inne {zmienne})" rows="4"
+                        class="w-full font-mono text-sm"></textarea>
                 </div>
-                <!-- ZMIENIONE POLA WERYFIKACJI KONIEC -->
-                
-                <textarea id="szablon-tekst" placeholder="Tekst szablonu... Używaj [if warunek]...[endif], [if warunek then 'treść'] i {zmienna}" rows="6" class="block w-full border-gray-300 rounded-lg shadow-sm mb-2 p-2 text-sm focus:border-indigo-500"></textarea>
             </div>
-            <div class="mt-4 flex justify-end">
-                <button id="zapisz-szablon-btn" class="bg-gradient-to-r from-green-500 to-green-600 text-white py-2 px-4 rounded-lg hover:from-green-600 hover:to-green-700 text-sm shadow-lg transition duration-150">Zapisz Szablon</button>
-                <button id="zamknij-szablony-btn" class="ml-2 bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 text-sm shadow-md transition duration-150">Zamknij</button>
+            <div class="p-4 border-t bg-gray-50 rounded-b-lg flex justify-end">
+                <button id="zapisz-zmienna-btn" class="btn-success px-4 py-2">Zapisz</button>
             </div>
         </div>
     </div>
 
-    <!-- Modal Zarządzania Zmiennymi (ULEPSZONY) -->
-    <div id="modal-zmienne" class="modal fixed inset-0 bg-gray-900 bg-opacity-80 items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-11/12 md:w-1/2 lg:w-1/3 p-4 sm:p-6">
-            <h3 class="text-xl sm:text-2xl font-bold mb-4 text-gray-800">Zarządzaj Szablonami Zmiennych</h3>
-            <div class="max-h-80 sm:max-h-96 overflow-y-auto" id="lista-zmiennych"></div>
-            <div class="mt-4 border-t pt-4">
-                <input type="hidden" id="zmienna-id">
-                <input type="text" id="zmienna-nazwa" placeholder="Nazwa zmiennej (np. _lekarz)" class="block w-full border-gray-300 rounded-lg shadow-sm mb-2 p-2 text-sm focus:border-indigo-500">
-                <input type="text" id="zmienna-opis" placeholder="Krótki opis zmiennej" class="block w-full border-gray-300 rounded-lg shadow-sm mb-2 p-2 text-sm focus:border-indigo-500">
-                <textarea id="zmienna-wartosc" placeholder="Tekst/wartość zmiennej" rows="3" class="block w-full border-gray-300 rounded-lg shadow-sm mb-2 p-2 text-sm focus:border-indigo-500"></textarea>
+    <!-- Modal Listy (Wydane Przez) -->
+    <div id="modal-listy" class="modal fixed inset-0 items-center justify-center bg-black bg-opacity-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-11/12 md:w-1/3">
+            <div class="p-4 border-b flex justify-between items-center bg-gray-50">
+                <h3 id="modal-listy-tytul" class="font-bold">Opcje</h3>
+                <button id="zamknij-listy-btn"><i class="fas fa-times"></i></button>
             </div>
-            <div class="mt-4 flex justify-end">
-                <button id="zapisz-zmienna-btn" class="bg-gradient-to-r from-green-500 to-green-600 text-white py-2 px-4 rounded-lg hover:from-green-600 hover:to-green-700 text-sm shadow-lg transition duration-150">Zapisz Zmienną</button>
-                <button id="zamknij-zmienne-btn" class="ml-2 bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 text-sm shadow-md transition duration-150">Zamknij</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Zarządzania Listami (Teraz tylko Wydane przez) -->
-    <div id="modal-listy" class="modal fixed inset-0 bg-gray-900 bg-opacity-80 items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-11/12 md:w-1/2 lg:w-1/3 p-4 sm:p-6">
-            <h3 class="text-xl sm:text-2xl font-bold mb-4 text-gray-800" id="modal-listy-tytul">Zarządzaj Opcjami</h3>
-            <div class="max-h-80 sm:max-h-96 overflow-y-auto" id="lista-opcji"></div>
-             <div class="mt-4 border-t pt-4">
+            <div class="p-4">
+                <div class="h-48 overflow-y-auto border rounded mb-4 bg-gray-50 p-2" id="lista-opcji"></div>
                 <input type="hidden" id="opcja-id">
-                <input type="text" id="opcja-wartosc" placeholder="Wartość opcji" class="block w-full border-gray-300 rounded-lg shadow-sm mb-2 p-2 text-sm focus:border-indigo-500">
+                <input type="text" id="opcja-wartosc" placeholder="Nowa opcja" class="w-full">
             </div>
-            <div class="mt-4 flex justify-end">
-                <button id="zapisz-opcje-btn" class="bg-gradient-to-r from-green-500 to-green-600 text-white py-2 px-4 rounded-lg hover:from-green-600 hover:to-green-700 text-sm shadow-lg transition duration-150">Zapisz Opcję</button>
-                <button id="zamknij-listy-btn" class="ml-2 bg-gray-500 text-white py-2 px-4 rounded-lg hover:bg-gray-600 text-sm shadow-md transition duration-150">Zamknij</button>
+            <div class="p-4 border-t flex justify-end">
+                <button id="zapisz-opcje-btn" class="btn-success px-4 py-2">Dodaj/Zapisz</button>
             </div>
         </div>
     </div>
+
 
     <script>
-        // Konfiguracja Firebase - UZUPEŁNIJ WŁASNYMI DANYMI
+        // Konfiguracja Firebase
         const firebaseConfig = {
-  apiKey: "AIzaSyDSbAFbY--cLcDsqwcfcMakG4vO_VIbcGc",
-  authDomain: "uzasadnienia-babd3.firebaseapp.com",
-  projectId: "uzasadnienia-babd3",
-  storageBucket: "uzasadnienia-babd3.firebasestorage.app",
-  messagingSenderId: "873623457594",
-  appId: "1:873623457594:web:dcf935e9bd87ee8dd7ca03"
+            apiKey: "AIzaSyDSbAFbY--cLcDsqwcfcMakG4vO_VIbcGc",
+            authDomain: "uzasadnienia-babd3.firebaseapp.com",
+            projectId: "uzasadnienia-babd3",
+            storageBucket: "uzasadnienia-babd3.firebasestorage.app",
+            messagingSenderId: "873623457594",
+            appId: "1:873623457594:web:dcf935e9bd87ee8dd7ca03"
         };
 
-        // Zmienne do przechowywania instancji Firebase (globalne w ramach skryptu)
-        let auth;
-        let db;
-        let zmienneCache = {}; // Cache na zmienne niestandardowe
+        let auth, db;
+        let zmienneCache = {};
+        let allVariablesData = [];
+        let allCasesCache = []; // Cache dla listy spraw w panelu bocznym
 
-        // Inicjalizacja Firebase
+        // === UI HELPERS ===
+        function toggleSection(contentId, headerElement) {
+            const content = document.getElementById(contentId);
+            const icon = headerElement.querySelector('.fa-chevron-down');
+            content.classList.toggle('hidden');
+            headerElement.classList.toggle('collapsed');
+
+            if (content.classList.contains('hidden')) {
+                icon.style.transform = 'rotate(-90deg)';
+            } else {
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-notification');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = msg;
+
+            toast.classList.remove('hidden');
+            // Małe opóźnienie dla animacji opacity
+            setTimeout(() => toast.classList.remove('opacity-0'), 10);
+
+            // Ukryj po 2.5s
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 2500);
+        }
+
+        // === INICJALIZACJA ===
         const statusText = document.getElementById('status-text');
 
-        if (firebaseConfig.apiKey === "YOUR_API_KEY") {
-            statusText.textContent = "Błąd Konfiguracji: Uzupełnij dane Firebase w pliku index.html";
-            statusText.className = "text-center text-lg font-semibold mb-6 text-red-600";
-        } else {
-            try {
-                const app = firebase.initializeApp(firebaseConfig);
-                auth = firebase.auth(); // Przypisanie do zmiennej globalnej
-                db = firebase.firestore(); // Przypisanie do zmiennej globalnej
+        try {
+            firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            db = firebase.firestore();
 
-                // Logowanie anonimowe i uruchomienie aplikacji po autentykacji
-                auth.onAuthStateChanged(user => {
-                    if (user) {
-                        console.log('Użytkownik zalogowany anonimowo:', user.uid);
-                        statusText.textContent = "Połączono";
-                        statusText.className = "text-center text-lg font-semibold mb-6 text-green-600";
-                        initializeAppData(); // Uruchomienie logiki aplikacji po połączeniu
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    statusText.textContent = "Połączono";
+                    statusText.className = "text-green-600 text-sm font-semibold ml-4 hidden lg:block";
+                    initializeAppData();
+                } else {
+                    auth.signInAnonymously().catch(error => {
+                        statusText.textContent = "Błąd łączenia";
+                        console.error(error);
+                    });
+                }
+            });
+        } catch (e) {
+            statusText.textContent = "Błąd konfiguracji";
+            console.error(e);
+        }
+
+        // Referencje do elementów formularza (uproszczone mapowanie)
+        const getEl = (id) => document.getElementById(id);
+
+        const formIds = [
+            'numer-sprawy', 'wiek', 'data-zlozenia-wniosku', 'plec', 'plec2',
+            'imie-nazwisko-dopelniacz', 'imie-nazwisko-biernik', 'opiekun-dopelniacz',
+            'wniosek-zlozony', 'rodzaj-decyzji', 'wydane-przez-lista', 'numer-starego-orzeczenia',
+            'data-starego-orzeczenia', 'stopien-starego-orzeczenia', 'waznosc-starego-data',
+            'utrata-waznosci', 'pogorszenie-w-ramach', 'data-komisji', 'specjalista',
+            'daty-zaswiadczen', 'zaswiadczenia', 'zaliczono-do', 'waznosc-nowego-data',
+            'symbol-1', 'symbol-2', 'symbol-3'
+        ];
+
+        // Checkboxy i inne specyficzne
+        const checkboxes = {
+            'waznosc-starego-trwale': getEl('waznosc-starego-trwale'),
+            'zaocznie': getEl('zaocznie'),
+            'odmowa-wydania': getEl('odmowa-wydania'),
+            'waznosc-nowego-trwale': getEl('waznosc-nowego-trwale'),
+            'punkt1': getEl('punkt1-checkbox'),
+            'punkt7': getEl('punkt7'),
+            'punkt8': getEl('punkt8')
+        };
+
+        function initializeAppData() {
+
+            // --- OBSŁUGA SIDEBARÓW ---
+            const leftSidebar = getEl('left-sidebar');
+            const rightSidebar = getEl('right-sidebar');
+            const toggleLeftBtn = getEl('toggle-left-sidebar');
+            const toggleRightBtn = getEl('toggle-right-sidebar');
+
+            toggleLeftBtn.addEventListener('click', () => {
+                leftSidebar.classList.toggle('collapsed');
+                const floatingGenText = getEl('floating-generated-text');
+                const floatingInfo = getEl('floating-info-window');
+
+                if (!leftSidebar.classList.contains('collapsed')) {
+                    // Sidebar visible -> Hide floating windows
+                    floatingGenText.classList.remove('xl:block');
+                    floatingGenText.classList.add('hidden');
+                    floatingInfo.classList.remove('xl:block');
+                    floatingInfo.classList.add('hidden');
+                } else {
+                    // Sidebar hidden -> Restore default
+                    floatingGenText.classList.add('xl:block');
+                    floatingGenText.classList.add('hidden');
+                    floatingInfo.classList.add('xl:block');
+                    floatingInfo.classList.add('hidden');
+                }
+            });
+
+            toggleRightBtn.addEventListener('click', () => {
+                rightSidebar.classList.toggle('collapsed');
+                // Prawy sidebar nie koliduje już z oknami po lewej
+            });
+
+            // --- LOGIKA BIZNESOWA FORMULARZA ---
+            const updateWiek = () => {
+                const val = getEl('numer-sprawy').value;
+                const wiek = getEl('wiek');
+                if (val.includes(".1.202")) wiek.value = "dorosły";
+                else if (val.includes(".2.202")) wiek.value = "dziecko";
+                else wiek.value = "";
+                generateUzasadnienie();
+            };
+
+            const updatePlec2 = () => {
+                const map = { 'Pana': 'Pana', 'Pani': 'Panią', 'małoletniego': 'małoletniego', 'małoletniej': 'małoletnią' };
+                getEl('plec2').value = map[getEl('plec').value] || '';
+                generateUzasadnienie();
+            };
+
+            const updateZaswiadczenia = () => {
+                const val = getEl('daty-zaswiadczen').value.trim();
+                getEl('zaswiadczenia').value = (val && /^\d{2}\.\d{2}\.\d{4}$/.test(val)) ? "zaświadczenia lekarskiego" : "zaświadczeń lekarskich";
+                generateUzasadnienie();
+            }
+
+            const calculateUtrata = () => {
+                const waznosc = getEl('waznosc-starego-data').value;
+                const output = getEl('utrata-waznosci');
+                if (!waznosc || waznosc.length < 10) { output.value = ""; return; }
+
+                const [d, m, y] = waznosc.split('.');
+                const date = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+                if (isNaN(date.getTime())) return;
+
+                date.setDate(date.getDate() + 1);
+                output.value = `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+            };
+
+            // --- NOWA LOGIKA PUNKTÓW (PKT 1, 7, 8) ---
+            const updatePointsState = () => {
+                const stopien = getEl('zaliczono-do').value;
+                const p1 = getEl('punkt1-checkbox');
+                const p7 = getEl('punkt7');
+                const p8 = getEl('punkt8');
+
+                // Logika dla Pkt 1
+                if (stopien === 'lekkiego stopnia niepełnosprawności') {
+                    p1.disabled = false;
+                    p1.parentElement.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    p1.disabled = true;
+                    p1.checked = false; // Odznacz
+                    p1.parentElement.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+
+                // Logika dla Pkt 7 i 8
+                if (stopien === 'osób niepełnosprawnych') { // Zakładam, że to wartość dla niepełnosprawności dziecka lub specyficzny przypadek
+                    p7.disabled = false;
+                    p8.disabled = false;
+                    p7.parentElement.classList.remove('opacity-50', 'cursor-not-allowed');
+                    p8.parentElement.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    p7.disabled = true;
+                    p7.checked = false; // Odznacz
+                    p8.disabled = true;
+                    p8.checked = false; // Odznacz
+                    p7.parentElement.classList.add('opacity-50', 'cursor-not-allowed');
+                    p8.parentElement.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+
+                generateUzasadnienie();
+            };
+
+            // Podepnij listener pod zmianę stopnia
+            getEl('zaliczono-do').addEventListener('change', updatePointsState);
+
+            // --- WALIDACJA WAŻNOŚCI (NOWE) ---
+            const updateWaznoscValidation = () => {
+                const dataInput = getEl('waznosc-nowego-data');
+                const trwaleCheck = getEl('waznosc-nowego-trwale');
+
+                if (!trwaleCheck.checked && !dataInput.value.trim()) {
+                    dataInput.classList.add('input-error');
+                } else {
+                    dataInput.classList.remove('input-error');
+                }
+            };
+
+            getEl('waznosc-nowego-data').addEventListener('input', updateWaznoscValidation);
+            getEl('waznosc-nowego-trwale').addEventListener('change', updateWaznoscValidation);
+
+            // --- FLOATING INFO WINDOW LOGIC (NOWE) ---
+            const updateFloatingInfo = () => {
+                getEl('info-numer-sprawy').textContent = getEl('numer-sprawy').value || '-';
+                getEl('info-plec').textContent = getEl('plec').value || '-';
+                getEl('info-imie-nazwisko').textContent = getEl('imie-nazwisko-dopelniacz').value || '-';
+                getEl('info-data-komisji').textContent = getEl('data-komisji').value || '-';
+                getEl('info-specjalista').textContent = getEl('specjalista').value || '-';
+                getEl('info-wniosek-zlozony').textContent = getEl('wniosek-zlozony').value || '-';
+                getEl('info-zaliczono-do').textContent = getEl('zaliczono-do').value || '-';
+            };
+
+            // Podepnij listenery do pól floating window
+            const floatingFields = [
+                'numer-sprawy', 'plec', 'imie-nazwisko-dopelniacz',
+                'data-komisji', 'specjalista', 'wniosek-zlozony', 'zaliczono-do'
+            ];
+            floatingFields.forEach(id => {
+                const el = getEl(id);
+                if (el) {
+                    el.addEventListener('input', updateFloatingInfo);
+                    el.addEventListener('change', updateFloatingInfo);
+                }
+            });
+
+            // --- AUTOMATYCZNA ODMIANA IMION (BETA) ---
+            const declensionButton = document.getElementById('auto-odmiana-btn');
+            declensionButton.addEventListener('click', () => {
+                const dopelniacz = getEl('imie-nazwisko-dopelniacz').value.trim();
+                const plec = getEl('plec').value;
+                const biernikInput = getEl('imie-nazwisko-biernik');
+
+                if (!dopelniacz) {
+                    showToast("Wpisz najpierw dane w Dopełniaczu!");
+                    return;
+                }
+
+                // Prosta heurystyka dla języka polskiego
+                let biernik = dopelniacz;
+
+                if (plec === 'Pana' || plec === 'małoletniego') {
+                    // Dla męskich osobowych: Dopełniacz = Biernik (widzę Jana, nie ma Jana)
+                    // Wyjątek: Kuba (Mianownik) -> Kuby (Dop) -> Kubę (Biernik), ale rzadkie w pismach oficjalnych
+                    biernik = dopelniacz;
+                } else {
+                    // Dla żeńskich: Dopełniacz != Biernik (nie ma Anny, widzę Annę)
+                    // Zamiana końcówek
+                    const words = dopelniacz.split(' ');
+                    const newWords = words.map(word => {
+                        // Imiona i nazwiska żeńskie w dopełniaczu kończą się na:
+                        // -y (Anny, Katarzyny) -> -ę (Annę, Katarzynę)
+                        // -ii / -i (Marii, Julii) -> -ię (Marię, Julię) (ale 'i' to też 'y' fonetycznie czasem, reguła 'ii'->'ię' lub 'i'->'ę' po spółgłosce)
+                        // -ej (Kowalskiej, Nowakowej) -> -ą (Kowalską, Nowakową)
+                        // -a (rzadkie w dop? Raczej -y/-i). Jeśli nazwisko nieodmienne (Nowak), zostaje Nowak.
+
+                        if (word.endsWith('ej')) {
+                            return word.slice(0, -2) + 'ą';
+                        }
+                        if (word.endsWith('y')) {
+                            return word.slice(0, -1) + 'ę';
+                        }
+                        if (word.endsWith('ii')) {
+                            return word.slice(0, -2) + 'ię'; // Marii -> Marię
+                        }
+                        if (word.endsWith('i') && !word.endsWith('ii')) {
+                            // Np. Lilii -> Lilię, ale też np. "Marii" (obsłużone wyżej). 
+                            // Czy są inne? "Boni" (nazwisko).
+                            // Heurystyka: imiona na -i w dop. to często -ię w bierniku.
+                            return word.slice(0, -1) + 'ę';
+                        }
+
+                        return word;
+                    });
+                    biernik = newWords.join(' ');
+                }
+
+                biernikInput.value = biernik;
+                generateUzasadnienie(); // Odśwież
+                showToast("Zastosowano autoodmianę (sprawdź poprawność).");
+            });
+
+
+            // Widoczność sekcji
+            getEl('wniosek-zlozony').addEventListener('change', (e) => {
+                const val = e.target.value;
+                const prevSec = getEl('sekcja-poprzednie-orzeczenie');
+                const pogorszenieSec = getEl('sekcja-pogorszenie-w-ramach');
+                const utrataSec = getEl('container-utrata-waznosci');
+
+                if (val === 'pierwszy raz') prevSec.classList.add('hidden'); else prevSec.classList.remove('hidden');
+                if (val === 'pogorszenie') pogorszenieSec.classList.remove('hidden'); else pogorszenieSec.classList.add('hidden');
+                if (val === 'po przerwie') utrataSec.classList.remove('hidden'); else utrataSec.classList.add('hidden');
+                generateUzasadnienie();
+            });
+
+            // Listenery podstawowe
+            getEl('numer-sprawy').addEventListener('input', updateWiek);
+            getEl('plec').addEventListener('change', updatePlec2);
+            getEl('daty-zaswiadczen').addEventListener('input', updateZaswiadczenia);
+            getEl('waznosc-starego-data').addEventListener('input', calculateUtrata);
+
+            // Podpięcie generateUzasadnienie pod wszystkie inputy
+            document.querySelectorAll('input, select, textarea').forEach(el => {
+                if (el.id !== 'wygenerowane-uzasadnienie') {
+                    el.addEventListener('change', generateUzasadnienie);
+                    el.addEventListener('keyup', generateUzasadnienie);
+                }
+            });
+
+            // Formatowanie dat
+            document.querySelectorAll('input[placeholder="dd.mm.rrrr"]').forEach(inp => {
+                inp.addEventListener('input', (e) => {
+                    let v = e.target.value.replace(/\D/g, '').substring(0, 8);
+                    if (v.length > 4) v = v.substring(0, 2) + '.' + v.substring(2, 4) + '.' + v.substring(4);
+                    else if (v.length > 2) v = v.substring(0, 2) + '.' + v.substring(2);
+                    e.target.value = v;
+                });
+            });
+
+            // --- OBSŁUGA NOWEJ SPRAWY (RESET) ---
+            getEl('nowa-sprawa-btn').addEventListener('click', () => {
+                // Czyść pola tekstowe
+                formIds.forEach(id => {
+                    const el = getEl(id);
+                    if (el.tagName === 'SELECT') {
+                        el.selectedIndex = 0;
                     } else {
-                        auth.signInAnonymously().catch(error => {
-                            console.error('Błąd logowania anonimowego:', error);
-                             statusText.textContent = `Błąd Połączenia: ${error.message}`;
-                             statusText.className = "text-center text-lg font-semibold mb-6 text-red-600";
-                        });
+                        el.value = '';
                     }
                 });
-             } catch (e) {
-                statusText.textContent = `Błąd Inicjalizacji: ${e.message}`;
-                statusText.className = "text-center text-lg font-semibold mb-6 text-red-600";
-             }
-        }
+                // Reset checkboxów
+                Object.keys(checkboxes).forEach(k => checkboxes[k].checked = false);
 
-        // Logika formatowania dat (dd.mm.rrrr)
-        function formatDateInput(event) {
-            const input = event.target;
-            let value = input.value.replace(/\D/g, ''); // Usuń wszystko oprócz cyfr
-            let formattedValue = '';
+                // Ustaw domyślne wartości
+                getEl('numer-sprawy').value = "ZN.8321.";
+                getEl('plec').value = "Pana"; // Domyślnie Pana
+                getEl('plec2').value = "Pana"; // Domyślnie Pana (Biernik)
+                getEl('wniosek-zlozony').value = "pierwszy raz";
+                getEl('zaliczono-do').value = ""; // Domyślnie puste (zgodnie z requestem)
+                getEl('specjalista').value = "doradca zawodowy";
+                getEl('wydane-przez-lista').value = "Powiatowy Zespół ds. Orzekania o Niepełnosprawności w Nowym Dworze Mazowieckim";
 
-            if (value.length > 8) {
-                value = value.substring(0, 8);
-            }
+                // Trigger events to update UI state (hide sections etc.)
+                getEl('wniosek-zlozony').dispatchEvent(new Event('change'));
+                updateWiek();
+                updatePointsState(); // Aktualizuj stan punktów po resecie
+                updateWaznoscValidation(); // Reset walidacji
+                updateFloatingInfo(); // Reset info window
 
-            if (value.length > 2) {
-                formattedValue += value.substring(0, 2) + '.';
-                value = value.substring(2);
-            }
-            if (value.length > 2) {
-                formattedValue += value.substring(0, 2) + '.';
-                value = value.substring(2);
-            }
-            formattedValue += value;
+                // Reset pola sprawdzającego datę
+                getEl('data-komisji-check').value = '';
+                getEl('data-komisji').classList.remove('input-error', 'input-success');
 
-            input.value = formattedValue;
-        }
-        
-        // Funkcja do sprawdzenia poprawności daty w formacie dd.mm.rrrr
-        function isValidDate(dateString) {
-            if (!dateString) return true; // Puste pole jest akceptowalne
-            const regex = /^(\d{2})\.(\d{2})\.(\d{4})$/;
-            const match = dateString.match(regex);
-            if (!match) return false;
-
-            const day = parseInt(match[1], 10);
-            const month = parseInt(match[2], 10);
-            const year = parseInt(match[3], 10);
-
-            const date = new Date(year, month - 1, day);
-            return date.getFullYear() === year && date.getMonth() + 1 === month && date.getDate() === day;
-        }
-
-        // Logika aplikacji, która powinna być uruchomiona dopiero po połączeniu z Firebase
-        function initializeAppData() {
-            
-            const modals = {
-                szablony: document.getElementById('modal-szablony'),
-                zmienne: document.getElementById('modal-zmienne'),
-                listy: document.getElementById('modal-listy')
-            };
-
-            const modalButtons = {
-                openSzablony: document.getElementById('zarzadzaj-szablonami-btn'),
-                openZmienne: document.getElementById('zarzadzaj-zmiennymi-btn-fixed'), // ZMIANA: użycie nowego stałego przycisku
-                openWydanePrzez: document.getElementById('zarzadzaj-wydane-przez'),
-
-                closeSzablony: document.getElementById('zamknij-szablony-btn'),
-                closeZmienne: document.getElementById('zamknij-zmienne-btn'),
-                closeListy: document.getElementById('zamknij-listy-btn'),
-
-                saveSzablon: document.getElementById('zapisz-szablon-btn'),
-                saveZmienna: document.getElementById('zapisz-zmienna-btn'),
-                saveOpcja: document.getElementById('zapisz-opcje-btn')
-            };
-
-            const modalFields = {
-                // Szablony
-                szablonId: document.getElementById('szablon-id'),
-                szablonNazwa: document.getElementById('szablon-nazwa'),
-                szablonWarunek1: document.getElementById('szablon-warunek-1'),
-                szablonOperator1: document.getElementById('szablon-operator-1'),
-                szablonWarunek2: document.getElementById('szablon-warunek-2'),
-                szablonOperator2: document.getElementById('szablon-operator-2'),
-                szablonWarunek3: document.getElementById('szablon-warunek-3'),
-                szablonTekst: document.getElementById('szablon-tekst'),
-                listaSzablonow: document.getElementById('lista-szablonow'),
-
-                // Zmienne
-                zmiennaId: document.getElementById('zmienna-id'),
-                zmiennaNazwa: document.getElementById('zmienna-nazwa'),
-                zmiennaOpis: document.getElementById('zmienna-opis'), // NOWE POLE
-                zmiennaWartosc: document.getElementById('zmienna-wartosc'),
-                listaZmiennych: document.getElementById('lista-zmiennych'),
-                zmienneWidgetContent: document.getElementById('zmienne-widget-content'), // NOWY ELEMENT WIDGETU
-
-                // Listy
-                listyTytul: document.getElementById('modal-listy-tytul'),
-                opcjaId: document.getElementById('opcja-id'),
-                opcjaWartosc: document.getElementById('opcja-wartosc'),
-                listaOpcji: document.getElementById('lista-opcji'),
-                currentListCollection: ''
-            };
-            
-            // Rejestracja pól warunków do nasłuchiwania na zmiany, aby móc je wyczyścić
-            const conditionFields = [
-                modalFields.szablonWarunek1, 
-                modalFields.szablonOperator1, 
-                modalFields.szablonWarunek2, 
-                modalFields.szablonOperator2, 
-                modalFields.szablonWarunek3
-            ];
-
-
-            const formElements = {
-                numerSprawy: document.getElementById('numer-sprawy'),
-                dataZlozeniaWniosku: document.getElementById('data-zlozenia-wniosku'),
-                plec: document.getElementById('plec'),
-                imieNazwiskoDopelniacz: document.getElementById('imie-nazwisko-dopelniacz'),
-                imieNazwiskoBiernik: document.getElementById('imie-nazwisko-biernik'),
-                opiekunDopelniacz: document.getElementById('opiekun-dopelniacz'),
-                wniosekZlozony: document.getElementById('wniosek-zlozony'),
-                sekcjaPoprzednieOrzeczenie: document.getElementById('sekcja-poprzednie-orzeczenie'),
-                rodzajDecyzji: document.getElementById('rodzaj-decyzji'),
-                wydanePrzezLista: document.getElementById('wydane-przez-lista'),
-                numerStaregoOrzeczenia: document.getElementById('numer-starego-orzeczenia'),
-                dataStaregoOrzeczenia: document.getElementById('data-starego-orzeczenia'),
-                stopienStaregoOrzeczenia: document.getElementById('stopien-starego-orzeczenia'),
-                waznoscStaregoData: document.getElementById('waznosc-starego-data'),
-                waznoscStaregoTrwale: document.getElementById('waznosc-starego-trwale'),
-                dataKomisji: document.getElementById('data-komisji'),
-                specjalista: document.getElementById('specjalista'),
-                datyZaswiadczenKontener: document.getElementById('daty-zaswiadczen-lekarskich-kontener'),
-                dodajDateBtn: document.getElementById('dodaj-date-zaswiadczenia'),
-                zaocznie: document.getElementById('zaocznie'),
-                odmowaWydania: document.getElementById('odmowa-wydania'),
-                zaliczonoDo: document.getElementById('zaliczono-do'),
-                punkt1Checkbox: document.getElementById('punkt1-checkbox'),
-                punkt7: document.getElementById('punkt7'),
-                punkt8: document.getElementById('punkt8'),
-                waznoscNowegoData: document.getElementById('waznosc-nowego-data'),
-                waznoscNowegoTrwale: document.getElementById('waznosc-nowego-trwale'),
-                symbol1: document.getElementById('symbol-1'),
-                symbol2: document.getElementById('symbol-2'),
-                symbol3: document.getElementById('symbol-3'),
-                wyszukajBtn: document.getElementById('wyszukaj'),
-                zapiszBtn: document.getElementById('zapisz'),
-                wygenerowaneUzasadnienie: document.getElementById('wygenerowane-uzasadnienie')
-            };
-
-            const collectionName = 'orzeczenia';
-
-            // Przypisanie funkcji formatującej daty do odpowiednich pól
-            [
-                formElements.dataZlozeniaWniosku,
-                formElements.dataStaregoOrzeczenia,
-                formElements.waznoscStaregoData,
-                formElements.dataKomisji,
-                formElements.waznoscNowegoData
-            ].forEach(input => {
-                input.addEventListener('input', formatDateInput);
-                input.addEventListener('change', generateUzasadnienie); // Dodatkowe wywołanie po zmianie
-            });
-            
-            // Inicjalne pole daty zaświadczenia
-            function createDateInput(value = '') {
-                // Tworzymy kontener dla inputa i przycisku
-                const div = document.createElement('div');
-                div.className = 'flex items-center space-x-2 w-full';
-
-                const newInput = document.createElement('input');
-                newInput.type = 'text';
-                newInput.name = 'data-zaswiadczenia';
-                newInput.placeholder = 'dd.mm.rrrr';
-                newInput.className = 'mt-1 block w-full border border-gray-300 rounded-lg shadow-sm py-1 px-2 text-sm focus:ring-indigo-500 focus:border-indigo-500 flex-grow transition duration-150';
-                newInput.value = value;
-                newInput.addEventListener('input', formatDateInput);
-                newInput.addEventListener('change', generateUzasadnienie);
-                
-                div.appendChild(newInput);
-
-                // Dodajemy przycisk usuwania dla wszystkich pól poza pierwszym (pierwsze pole jest usuwane dynamicznie, jeśli jest puste)
-                if (formElements.datyZaswiadczenKontener.children.length > 0 || value) {
-                     const deleteBtn = document.createElement('button');
-                     deleteBtn.innerHTML = `
-                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-600 hover:text-red-800" viewBox="0 0 20 20" fill="currentColor">
-                           <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
-                         </svg>
-                     `;
-                     deleteBtn.type = 'button';
-                     deleteBtn.className = 'p-1 mt-1';
-                     deleteBtn.onclick = () => {
-                         // Usuń cały kontener pola daty
-                         formElements.datyZaswiadczenKontener.removeChild(div);
-                         
-                         // Jeśli usunęliśmy ostatnie pole, dodaj z powrotem jedno puste pole
-                         if (formElements.datyZaswiadczenKontener.children.length === 0) {
-                              formElements.datyZaswiadczenKontener.appendChild(createDateInput());
-                         }
-                         
-                         generateUzasadnienie();
-                     };
-                     div.appendChild(deleteBtn);
-                }
-                
-                return div;
-            }
-            
-            // Funkcja pomocnicza do inicjalizacji pierwszego pola zaświadczenia
-            function initializeDatyZaswiadczen() {
-                 if(formElements.datyZaswiadczenKontener.children.length === 0){
-                    formElements.datyZaswiadczenKontener.appendChild(createDateInput());
-                }
-            }
-            initializeDatyZaswiadczen();
-
-
-            // Logika warunkowa dla formularza
-            formElements.wniosekZlozony.addEventListener('change', () => {
-                if (formElements.wniosekZlozony.value === 'pierwszy raz') {
-                    formElements.sekcjaPoprzednieOrzeczenie.classList.add('hidden');
-                } else {
-                    formElements.sekcjaPoprzednieOrzeczenie.classList.remove('hidden');
-                }
-            });
-
-            formElements.waznoscStaregoTrwale.addEventListener('change', () => {
-                if (formElements.waznoscStaregoTrwale.checked) {
-                    formElements.waznoscStaregoData.value = '';
-                    formElements.waznoscStaregoData.disabled = true;
-                } else {
-                    formElements.waznoscStaregoData.disabled = false;
-                }
+                showToast("Formularz wyczyszczony!");
                 generateUzasadnienie();
             });
 
-            formElements.waznoscNowegoTrwale.addEventListener('change', () => {
-                if (formElements.waznoscNowegoTrwale.checked) {
-                    formElements.waznoscNowegoData.value = '';
-                    formElements.waznoscNowegoData.disabled = true;
-                } else {
-                    formElements.waznoscNowegoData.disabled = false;
-                }
-                generateUzasadnienie();
-            });
+            // --- KOPIOWANIE DO SCHOWKA ---
+            getEl('wygenerowane-uzasadnienie').addEventListener('click', async () => {
+                const text = getEl('wygenerowane-uzasadnienie').value;
+                if (!text) return;
 
-            formElements.zaocznie.addEventListener('change', () => {
-                if (formElements.zaocznie.checked) {
-                    formElements.waznoscNowegoData.value = '';
-                    formElements.waznoscNowegoData.disabled = true;
-                    formElements.waznoscNowegoTrwale.checked = false;
-                    formElements.waznoscNowegoTrwale.disabled = true;
-                } else {
-                    formElements.waznoscNowegoData.disabled = false;
-                    formElements.waznoscNowegoTrwale.disabled = false;
-                }
-                generateUzasadnienie();
-            });
-            
-            formElements.odmowaWydania.addEventListener('change', generateUzasadnienie);
-
-            // Dodawanie pól na daty zaświadczeń
-            formElements.dodajDateBtn.addEventListener('click', () => {
-                 formElements.datyZaswiadczenKontener.appendChild(createDateInput());
-                 generateUzasadnienie();
-            });
-            
-            // Kopiowanie uzasadnienia do schowka
-            formElements.wygenerowaneUzasadnienie.addEventListener('click', () => {
-                const textToCopy = formElements.wygenerowaneUzasadnienie.value;
-                if (!textToCopy) return;
-
-                // Użycie document.execCommand('copy') jako fall-back
-                const textarea = document.createElement('textarea');
-                textarea.value = textToCopy;
-                document.body.appendChild(textarea);
-                textarea.select();
                 try {
-                    document.execCommand('copy');
-                    statusText.textContent = 'Skopiowano uzasadnienie do schowka!';
-                    statusText.className = "text-center text-lg font-semibold mb-6 text-indigo-600";
+                    // Nowoczesne API
+                    await navigator.clipboard.writeText(text);
+                    showToast("Skopiowano uzasadnienie!");
                 } catch (err) {
-                    console.error('Błąd kopiowania:', err);
-                    statusText.textContent = 'Błąd kopiowania. Spróbuj zaznaczyć i skopiować ręcznie.';
-                    statusText.className = "text-center text-lg font-semibold mb-6 text-red-600";
-                }
-                document.body.removeChild(textarea);
-
-                // Przywrócenie statusu po chwili
-                setTimeout(() => {
-                    statusText.textContent = "Połączono";
-                    statusText.className = "text-center text-lg font-semibold mb-6 text-green-600";
-                }, 3000);
-            });
-
-
-            // Zapis danych
-            formElements.zapiszBtn.addEventListener('click', async () => {
-                const numerSprawy = formElements.numerSprawy.value.trim();
-                if (!numerSprawy) {
-                    console.error('Błąd: Numer sprawy jest wymagany!');
-                    document.getElementById('status-text').textContent = 'Błąd Zapisu: Numer sprawy jest wymagany.';
-                    document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-red-600";
-                    return;
-                }
-                
-                // Walidacja dat przed zapisem
-                const dateFields = [
-                    formElements.dataZlozeniaWniosku,
-                    formElements.dataStaregoOrzeczenia,
-                    formElements.waznoscStaregoData,
-                    formElements.dataKomisji,
-                    formElements.waznoscNowegoData
-                ];
-
-                for (const field of dateFields) {
-                    if (field.value && !field.disabled && !isValidDate(field.value)) {
-                         document.getElementById('status-text').textContent = `Błąd Zapisu: Niepoprawny format daty w polu ${field.id}. Użyj dd.mm.rrrr.`;
-                         document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-red-600";
-                         return;
-                    }
-                }
-
-                const datyZaswiadczen = Array.from(formElements.datyZaswiadczenKontener.querySelectorAll('input[name="data-zaswiadczenia"]'))
-                                             .map(input => input.value)
-                                             .filter(value => value);
-                
-                for (const dateStr of datyZaswiadczen) {
-                    if (!isValidDate(dateStr)) {
-                         document.getElementById('status-text').textContent = `Błąd Zapisu: Niepoprawny format daty w zaświadczeniach (${dateStr}). Użyj dd.mm.rrrr.`;
-                         document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-red-600";
-                         return;
-                    }
-                }
-                
-                const data = {
-                    'numer-sprawy': numerSprawy,
-                    'data-zlozenia-wniosku': formElements.dataZlozeniaWniosku.value,
-                    'plec': formElements.plec.value,
-                    'imie-nazwisko-dopelniacz': formElements.imieNazwiskoDopelniacz.value,
-                    'imie-nazwisko-biernik': formElements.imieNazwiskoBiernik.value,
-                    'opiekun-dopelniacz': formElements.opiekunDopelniacz.value,
-                    'wniosek-zlozony': formElements.wniosekZlozony.value,
-                    'rodzaj-decyzji': formElements.rodzajDecyzji.value,
-                    'wydane-przez-lista': formElements.wydanePrzezLista.value,
-                    'numer-starego-orzeczenia': formElements.numerStaregoOrzeczenia.value,
-                    'data-starego-orzeczenia': formElements.dataStaregoOrzeczenia.value,
-                    'stopien-starego-orzeczenia': formElements.stopienStaregoOrzeczenia.value,
-                    'waznosc-starego-data': formElements.waznoscStaregoData.value,
-                    'waznosc-starego-trwale': formElements.waznoscStaregoTrwale.checked,
-                    'data-komisji': formElements.dataKomisji.value,
-                    'specjalista': formElements.specjalista.value,
-                    'daty-zaswiadczen': datyZaswiadczen,
-                    'zaocznie': formElements.zaocznie.checked,
-                    'odmowa-wydania': formElements.odmowaWydania.checked, // Zapis nowego checkboxa
-                    'zaliczono-do': formElements.zaliczonoDo.value,
-                    // Zmiana: zapisujemy stan checkboxa pod nazwą 'punkt1'
-                    'punkt1': formElements.punkt1Checkbox.checked,
-                    'punkt7': formElements.punkt7.checked,
-                    'punkt8': formElements.punkt8.checked,
-                    'waznosc-nowego-data': formElements.waznoscNowegoData.value,
-                    'waznosc-nowego-trwale': formElements.waznoscNowegoTrwale.checked,
-                    'symbol-1': formElements.symbol1.value,
-                    'symbol-2': formElements.symbol2.value,
-                    'symbol-3': formElements.symbol3.value,
-                };
-
-                try {
-                    await db.collection(collectionName).doc(numerSprawy).set(data);
-                    document.getElementById('status-text').textContent = 'Dane zostały pomyślnie zapisane!';
-                    document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-green-600";
-                } catch (error) {
-                    console.error('Błąd zapisu danych:', error);
-                    document.getElementById('status-text').textContent = `Wystąpił błąd podczas zapisu danych: ${error.message}`;
-                    document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-red-600";
+                    // Fallback dla starszych przeglądarek
+                    const textArea = document.createElement("textarea");
+                    textArea.value = text;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(textArea);
+                    showToast("Skopiowano uzasadnienie!");
                 }
             });
 
-            // Wyszukiwanie i ładowanie danych
-            formElements.wyszukajBtn.addEventListener('click', async () => {
-                const numerSprawy = formElements.numerSprawy.value.trim();
-                if (!numerSprawy) {
-                    document.getElementById('status-text').textContent = 'Błąd Odczytu: Proszę podać numer sprawy.';
-                    document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-red-600";
+
+            // --- FUNKCJE ASYNCHRONICZNE (ZAPIS / ODCZYT) ---
+
+            // 1. Pobieranie listy spraw do Sidebara
+            const loadCasesList = async () => {
+                const container = getEl('cases-list-container');
+                container.innerHTML = '<p class="text-center text-gray-400 text-xs mt-2"><i class="fas fa-spinner fa-spin"></i> Pobieranie...</p>';
+
+                try {
+                    // POPRAWKA: USUNIĘTO LIMIT(50) ABY POBRAĆ CAŁĄ BAZĘ
+                    const snapshot = await db.collection('orzeczenia').get();
+                    allCasesCache = [];
+                    snapshot.forEach(doc => {
+                        allCasesCache.push({ id: doc.id, ...doc.data() });
+                    });
+
+                    // Sortowanie client-side po ID malejąco (najnowsze na górze)
+                    allCasesCache.sort((a, b) => b.id.localeCompare(a.id));
+
+                    // Wyświetl licznik
+                    const countEl = document.getElementById('cases-count');
+                    if (countEl) countEl.textContent = `(${allCasesCache.length})`;
+
+                    renderCasesList();
+                } catch (e) {
+                    console.error(e);
+                    container.innerHTML = '<p class="text-red-500 text-xs text-center">Błąd pobierania.</p>';
+                }
+            };
+
+            const renderCasesList = (filter = '') => {
+                const container = getEl('cases-list-container');
+                container.innerHTML = '';
+
+                const f = filter.toLowerCase();
+                const filtered = allCasesCache.filter(c => {
+                    const id = c.id.toLowerCase();
+                    const nazwiskoDop = (c['imie-nazwisko-dopelniacz'] || '').toLowerCase();
+                    const nazwiskoBier = (c['imie-nazwisko-biernik'] || '').toLowerCase();
+                    const dataKomisji = (c['data-komisji'] || '');
+
+                    return id.includes(f) ||
+                        nazwiskoDop.includes(f) ||
+                        nazwiskoBier.includes(f) ||
+                        dataKomisji.includes(f);
+                });
+
+                if (filtered.length === 0) {
+                    container.innerHTML = '<p class="text-gray-400 text-xs text-center italic">Brak wyników</p>';
                     return;
                 }
 
+                // Ogranicz wyświetlanie do 50 na liście (lazy load symulowany)
+                // aby nie zamulić DOM przy pustym filtrze
+                const displayLimit = 50;
+                filtered.slice(0, displayLimit).forEach(c => {
+                    const div = document.createElement('div');
+                    div.className = 'case-item group relative pr-8'; // Add padding right for the absolute button
+
+                    // Budowanie wyświetlanej nazwy i daty
+                    const nameDisplay = c['imie-nazwisko-dopelniacz'] || c['imie-nazwisko-biernik'] || 'Brak nazwiska';
+                    const dateDisplay = c['data-komisji'] ? `<span class="text-gray-400 ml-1" style="font-size: 0.7rem;">(${c['data-komisji']})</span>` : '';
+
+                    div.innerHTML = `
+                        <div class="case-item-title">${c.id}</div>
+                        <div class="case-item-subtitle flex justify-between items-center">
+                            <span class="truncate pr-1">${nameDisplay}</span>
+                            ${dateDisplay}
+                        </div>
+                        <button class="absolute top-2 right-2 text-gray-400 hover:text-red-600 hidden group-hover:block p-1 bg-white bg-opacity-75 rounded" 
+                                onclick="event.stopPropagation(); deleteCase('${c.id}')" title="Usuń sprawę">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    `;
+                    div.onclick = () => loadCaseData(c.id);
+                    container.appendChild(div);
+                });
+
+                if (filtered.length > displayLimit) {
+                    const more = document.createElement('div');
+                    more.className = 'text-center text-xs text-gray-400 mt-2';
+                    more.innerText = `...i ${filtered.length - displayLimit} więcej`;
+                    container.appendChild(more);
+                }
+            };
+
+            // Funkcja usuwania sprawy
+            window.deleteCase = async (id) => {
+                if (confirm(`Czy na pewno chcesz usunąć sprawę o numerze "${id}"? Operacja jest nieodwracalna.`)) {
+                    try {
+                        await db.collection('orzeczenia').doc(id).delete();
+                        // Aktualizacja lokalnego cache
+                        allCasesCache = allCasesCache.filter(c => c.id !== id);
+                        // Odświeżenie widoku listy
+                        renderCasesList(getEl('search-cases-input').value);
+                        // Aktualizacja licznika
+                        const countEl = document.getElementById('cases-count');
+                        if (countEl) countEl.textContent = `(${allCasesCache.length})`;
+
+                        showToast("Usunięto sprawę.");
+
+                        // Jeśli usunięta sprawa jest aktualnie w formularzu, można by go wyczyścić, ale to nie jest wymagane, 
+                        // użytkownik może chcieć np. zapisać ją pod nowym numerem. Zostawiam jak jest.
+                    } catch (e) {
+                        console.error("Błąd usuwania:", e);
+                        alert("Wystąpił błąd podczas usuwania sprawy.");
+                    }
+                }
+            };
+
+            getEl('refresh-cases-btn').addEventListener('click', loadCasesList);
+            getEl('search-cases-input').addEventListener('input', (e) => renderCasesList(e.target.value));
+
+            // 2. Ładowanie konkretnej sprawy
+            window.loadCaseData = async (numerSprawy) => {
+                if (!numerSprawy) return;
+                getEl('numer-sprawy').value = numerSprawy; // Update input just in case
+
                 try {
-                    const doc = await db.collection(collectionName).doc(numerSprawy).get();
+                    const doc = await db.collection('orzeczenia').doc(numerSprawy).get();
                     if (doc.exists) {
                         const data = doc.data();
 
-                        formElements.dataZlozeniaWniosku.value = data['data-zlozenia-wniosku'] || '';
-                        formElements.plec.value = data['plec'] || 'Pana';
-                        formElements.imieNazwiskoDopelniacz.value = data['imie-nazwisko-dopelniacz'] || '';
-                        formElements.imieNazwiskoBiernik.value = data['imie-nazwisko-biernik'] || '';
-                        formElements.opiekunDopelniacz.value = data['opiekun-dopelniacz'] || '';
-                        formElements.wniosekZlozony.value = data['wniosek-zlozony'] || 'pierwszy raz';
-                        formElements.rodzajDecyzji.value = data['rodzaj-decyzji'] || 'orzeczenia Nr';
-                        formElements.wydanePrzezLista.value = data['wydane-przez-lista'] || '';
-                        formElements.numerStaregoOrzeczenia.value = data['numer-starego-orzeczenia'] || '';
-                        formElements.dataStaregoOrzeczenia.value = data['data-starego-orzeczenia'] || '';
-                        formElements.stopienStaregoOrzeczenia.value = data['stopien-starego-orzeczenia'] || 'lekkiego stopnia niepełnosprawności';
-                        formElements.waznoscStaregoData.value = data['waznosc-starego-data'] || '';
-                        formElements.waznoscStaregoTrwale.checked = data['waznosc-starego-trwale'] || false;
-                        formElements.dataKomisji.value = data['data-komisji'] || '';
-                        formElements.specjalista.value = data['specjalista'] || 'doradca zawodowy';
-                        
-                        // Ładowanie dat zaświadczeń
-                        formElements.datyZaswiadczenKontener.innerHTML = '';
-                        const datyZaswiadczenArr = data['daty-zaswiadczen'];
-                        
-                        if (datyZaswiadczenArr && Array.isArray(datyZaswiadczenArr) && datyZaswiadczenArr.length > 0) {
-                            datyZaswiadczenArr.forEach(dataStr => {
-                                formElements.datyZaswiadczenKontener.appendChild(createDateInput(dataStr));
+                        // Wypełnij text inputs i selects
+                        formIds.forEach(id => {
+                            if (data[id] !== undefined) getEl(id).value = data[id];
+                        });
+
+                        // Wypełnij checkboxy
+                        Object.keys(checkboxes).forEach(key => {
+                            if (data[key] !== undefined) checkboxes[key].checked = data[key];
+                        });
+
+                        // Specjalne mapowanie nazw z bazy na ID
+                        if (data['punkt1'] !== undefined) getEl('punkt1-checkbox').checked = data['punkt1'];
+
+                        // Odśwież UI zależne
+                        getEl('wniosek-zlozony').dispatchEvent(new Event('change'));
+                        updateWiek();
+                        updatePlec2();
+                        updateZaswiadczenia();
+                        calculateUtrata();
+                        updatePointsState(); // Aktualizuj stan punktów po załadowaniu danych
+                        updateWaznoscValidation(); // Walidacja po załadowaniu
+                        updateFloatingInfo(); // Aktualizuj info window
+
+                        statusText.textContent = `Załadowano: ${numerSprawy}`;
+                        setTimeout(() => statusText.textContent = "Połączono", 3000);
+                        generateUzasadnienie();
+                    } else {
+                        alert('Nie znaleziono sprawy o takim numerze.');
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert('Błąd ładowania danych.');
+                }
+            };
+
+            // --- WALIDACJA DATY KOMISJI (CHECK) ---
+            const validateDataKomisji = () => {
+                const checkInputVal = getEl('data-komisji-check').value; // yyyy-mm-dd
+                const mainVal = getEl('data-komisji').value.trim(); // dd.mm.yyyy
+                const mainInput = getEl('data-komisji');
+
+                // Reset styles
+                mainInput.classList.remove('input-error', 'input-success');
+
+                if (checkInputVal) {
+                    // Konwersja yyyy-mm-dd -> dd.mm.yyyy
+                    const [y, m, d] = checkInputVal.split('-');
+                    const formattedCheckVal = `${d}.${m}.${y}`;
+
+                    if (formattedCheckVal === mainVal) {
+                        mainInput.classList.add('input-success');
+                    } else {
+                        mainInput.classList.add('input-error');
+                    }
+                }
+            };
+
+            getEl('data-komisji-check').addEventListener('input', validateDataKomisji);
+            getEl('data-komisji').addEventListener('input', validateDataKomisji);
+            // Also trigger on loadCaseData if needed, but input event handles manual changes.
+
+
+            // Obsługa przycisku "Pobierz dane" przy polu tekstowym + KOPIOWANIE DO SCHOWKA
+            getEl('wyszukaj-btn').addEventListener('click', async () => {
+                const nrSprawy = getEl('numer-sprawy').value;
+
+                // 1. Pobierz dane
+                loadCaseData(nrSprawy);
+
+                // 2. Kopiuj do schowka
+                if (nrSprawy) {
+                    try {
+                        await navigator.clipboard.writeText(nrSprawy);
+                        showToast("Pobrano dane i skopiowano numer sprawy!");
+                    } catch (err) {
+                        console.error('Błąd kopiowania:', err);
+                        showToast("Pobrano dane (błąd kopiowania schowka)");
+                    }
+                }
+            });
+
+            // 3. Zapis danych
+            getEl('zapisz').addEventListener('click', async () => {
+                const id = getEl('numer-sprawy').value.trim();
+                if (!id) { alert('Numer sprawy jest wymagany!'); return; }
+
+                const data = {};
+                formIds.forEach(fid => data[fid] = getEl(fid).value);
+                Object.keys(checkboxes).forEach(key => data[key] = checkboxes[key].checked);
+
+                // Fix manual overrides
+                data['punkt1'] = getEl('punkt1-checkbox').checked;
+                delete data['punkt1-checkbox'];
+
+                try {
+                    await db.collection('orzeczenia').doc(id).set(data);
+                    statusText.textContent = "Zapisano pomyślnie!";
+                    statusText.className = "text-green-600 font-bold text-sm hidden lg:block ml-4";
+                    showToast("Dane zostały zapisane!");
+                    setTimeout(() => statusText.textContent = "Połączono", 3000);
+                    loadCasesList(); // Odśwież listę w panelu bocznym
+                } catch (e) {
+                    console.error(e);
+                    alert('Błąd zapisu: ' + e.message);
+                }
+            });
+
+
+            // --- LOGIKA SZABLONÓW I ZMIENNYCH (MODALE) ---
+
+            // Modal handlery
+            const openModal = (id) => document.getElementById(id).classList.remove('hidden');
+            const closeModal = (id) => document.getElementById(id).classList.add('hidden');
+
+            getEl('zarzadzaj-zmiennymi-btn').onclick = () => { loadZmienne(); openModal('modal-zmienne'); };
+            getEl('zamknij-zmienne-btn').onclick = () => closeModal('modal-zmienne');
+
+            getEl('zarzadzaj-szablonami-btn').onclick = () => { loadSzablony(); openModal('modal-szablony'); };
+            getEl('zamknij-szablony-btn').onclick = () => closeModal('modal-szablony');
+
+            getEl('zarzadzaj-wydane-przez').onclick = () => {
+                // Wyczyść formularz modala przy otwieraniu
+                getEl('opcja-id').value = '';
+                getEl('opcja-wartosc').value = '';
+                loadListOptions('wydane_przez', getEl('lista-opcji'));
+                openModal('modal-listy');
+            };
+            getEl('zamknij-listy-btn').onclick = () => closeModal('modal-listy');
+
+            // Funkcje pomocnicze do ładowania danych do modali
+            async function loadZmienne() {
+                const list = getEl('lista-zmiennych');
+                list.innerHTML = 'Ładowanie...';
+                const snap = await db.collection('zmienne').orderBy('nazwa').get();
+                allVariablesData = [];
+                zmienneCache = {};
+
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    allVariablesData.push({ id: doc.id, ...d });
+                    zmienneCache[d.nazwa] = d.wartosc;
+                });
+
+                renderZmienneList('');
+                renderZmienneWidget();
+            }
+
+            function renderZmienneList(filter) {
+                const list = getEl('lista-zmiennych');
+                list.innerHTML = '';
+                allVariablesData.filter(d => d.nazwa.includes(filter)).forEach(d => {
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between p-2 border-b text-sm';
+                    div.innerHTML = `<b>{${d.nazwa}}</b>`;
+                    div.onclick = () => {
+                        getEl('zmienna-id').value = d.id;
+                        getEl('zmienna-nazwa').value = d.nazwa;
+                        getEl('zmienna-opis').value = d.opis || '';
+                        getEl('zmienna-wartosc').value = d.wartosc;
+                    };
+                    list.appendChild(div);
+                });
+            }
+
+            getEl('zmienne-szukaj').addEventListener('input', (e) => renderZmienneList(e.target.value));
+
+            async function saveZmienna() {
+                const id = getEl('zmienna-id').value;
+                const data = {
+                    nazwa: getEl('zmienna-nazwa').value,
+                    opis: getEl('zmienna-opis').value,
+                    wartosc: getEl('zmienna-wartosc').value
+                };
+                if (id) await db.collection('zmienne').doc(id).update(data);
+                else await db.collection('zmienne').add(data);
+
+                getEl('zmienna-id').value = ''; getEl('zmienna-nazwa').value = ''; getEl('zmienna-wartosc').value = '';
+                loadZmienne();
+                generateUzasadnienie();
+            }
+            getEl('zapisz-zmienna-btn').onclick = saveZmienna;
+
+            function renderZmienneWidget() {
+                const w = getEl('zmienne-widget-content');
+                w.innerHTML = '';
+                allVariablesData.forEach(d => {
+                    const p = document.createElement('div');
+                    p.innerHTML = `<b>{${d.nazwa}}</b><br><span class="text-gray-500 text-xs">${d.opis || ''}</span>`;
+                    p.className = 'border-b pb-1';
+                    w.appendChild(p);
+                });
+            }
+
+            async function loadSzablony() {
+                const list = getEl('lista-szablonow');
+                list.innerHTML = 'Ładowanie...';
+                const snap = await db.collection('szablony').orderBy('nazwa').get();
+                list.innerHTML = '';
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    const div = document.createElement('div');
+                    div.className = 'p-2 border-b cursor-pointer hover:bg-gray-100';
+                    div.innerText = d.nazwa;
+                    div.onclick = () => {
+                        getEl('szablon-id').value = doc.id;
+                        getEl('szablon-nazwa').value = d.nazwa;
+                        getEl('szablon-tekst').value = d.tekst;
+                        getEl('szablon-warunek-1').value = d['warunek-1'] || '';
+                        getEl('szablon-operator-1').value = d['operator-1'] || '';
+                        getEl('szablon-warunek-2').value = d['warunek-2'] || '';
+                    };
+                    list.appendChild(div);
+                });
+            }
+
+            getEl('zapisz-szablon-btn').onclick = async () => {
+                const id = getEl('szablon-id').value;
+                const data = {
+                    nazwa: getEl('szablon-nazwa').value,
+                    tekst: getEl('szablon-tekst').value,
+                    'warunek-1': getEl('szablon-warunek-1').value,
+                    'operator-1': getEl('szablon-operator-1').value,
+                    'warunek-2': getEl('szablon-warunek-2').value
+                };
+                if (id) await db.collection('szablony').doc(id).update(data);
+                else await db.collection('szablony').add(data);
+                loadSzablony();
+                generateUzasadnienie();
+            };
+
+            // ZMIANA: Aktualizacja funkcji loadListOptions o przycisk edycji i sortowanie
+            async function loadListOptions(col, container) {
+                container.innerHTML = '<div class="text-center p-2 text-gray-500">Ładowanie...</div>';
+                // Dodano sortowanie alfabetyczne
+                const snap = await db.collection(col).orderBy('wartosc').get();
+                container.innerHTML = '';
+
+                // Update select as well
+                const select = getEl('wydane-przez-lista');
+                select.innerHTML = '';
+
+                snap.forEach(doc => {
+                    const val = doc.data().wartosc;
+                    // List modal element
+                    const div = document.createElement('div');
+                    div.className = 'p-2 border-b flex justify-between items-center hover:bg-gray-50'; // Lepszy styl
+
+                    const span = document.createElement('span');
+                    span.textContent = val;
+                    span.className = 'text-sm';
+
+                    const btnContainer = document.createElement('div');
+                    btnContainer.className = 'flex space-x-2';
+
+                    // Przycisk Edycji
+                    const editBtn = document.createElement('button');
+                    editBtn.className = 'text-blue-500 hover:text-blue-700 text-xs px-2';
+                    editBtn.innerHTML = '<i class="fas fa-pen"></i>';
+                    editBtn.onclick = () => {
+                        getEl('opcja-id').value = doc.id;
+                        getEl('opcja-wartosc').value = val;
+                        getEl('opcja-wartosc').focus();
+                    };
+
+                    // Przycisk Usuwania
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.className = 'text-red-500 hover:text-red-700 text-xs px-2';
+                    deleteBtn.innerHTML = '<i class="fas fa-trash"></i>';
+                    deleteBtn.onclick = () => {
+                        if (confirm('Czy na pewno usunąć ten wpis?')) {
+                            db.collection(col).doc(doc.id).delete().then(() => {
+                                // Usuń element z DOM bez przeładowania wszystkiego
+                                div.remove();
+                                // Ale odśwież selecta w tle
+                                const optToRemove = Array.from(select.options).find(o => o.value === val);
+                                if (optToRemove) optToRemove.remove();
                             });
                         }
-                         
-                         // Zapewnienie, że zawsze jest co najmniej jedno pole daty zaświadczenia
-                         initializeDatyZaswiadczen();
+                    };
 
+                    btnContainer.appendChild(editBtn);
+                    btnContainer.appendChild(deleteBtn);
 
-                        formElements.zaocznie.checked = data['zaocznie'] || false;
-                        formElements.odmowaWydania.checked = data['odmowa-wydania'] || false; // Ładowanie nowego checkboxa
-                        formElements.zaliczonoDo.value = data['zaliczono-do'] || 'lekkiego stopnia niepełnosprawności';
-                        // Zmiana: ładowanie stanu checkboxa
-                        formElements.punkt1Checkbox.checked = data['punkt1'] || false;
-                        formElements.punkt7.checked = data['punkt7'] || false;
-                        formElements.punkt8.checked = data['punkt8'] || false;
-                        formElements.waznoscNowegoData.value = data['waznosc-nowego-data'] || '';
-                        formElements.waznoscNowegoTrwale.checked = data['waznosc-nowego-trwale'] || false;
-                        formElements.symbol1.value = data['symbol-1'] || '';
-                        formElements.symbol2.value = data['symbol-2'] || '';
-                        formElements.symbol3.value = data['symbol-3'] || '';
+                    div.appendChild(span);
+                    div.appendChild(btnContainer);
+                    container.appendChild(div);
 
-                        // Uruchomienie eventów, aby zaktualizować UI
-                        formElements.wniosekZlozony.dispatchEvent(new Event('change'));
-                        formElements.waznoscStaregoTrwale.dispatchEvent(new Event('change'));
-                        formElements.zaocznie.dispatchEvent(new Event('change'));
-                        formElements.waznoscNowegoTrwale.dispatchEvent(new Event('change'));
-                        formElements.odmowaWydania.dispatchEvent(new Event('change')); // Wywołanie dla nowego checkboxa
+                    // Select option
+                    const opt = document.createElement('option');
+                    opt.value = val; opt.innerText = val;
+                    select.appendChild(opt);
+                });
+            }
 
-                        document.getElementById('status-text').textContent = 'Dane zostały załadowane.';
-                        document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-green-600";
+            // ZMIANA: Aktualizacja zapisu opcji (obsługa edycji)
+            getEl('zapisz-opcje-btn').onclick = async () => {
+                const val = getEl('opcja-wartosc').value;
+                const id = getEl('opcja-id').value; // Pobierz ukryte ID
+
+                if (val) {
+                    if (id) {
+                        // Aktualizacja
+                        await db.collection('wydane_przez').doc(id).update({ wartosc: val });
                     } else {
-                        document.getElementById('status-text').textContent = 'Nie znaleziono danych dla podanego numeru sprawy.';
-                        document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-red-600";
+                        // Dodawanie nowego
+                        await db.collection('wydane_przez').add({ wartosc: val });
                     }
-                     // Po załadowaniu danych generujemy uzasadnienie
-                    generateUzasadnienie();
-                } catch (error) {
-                    console.error('Błąd odczytu danych:', error);
-                    document.getElementById('status-text').textContent = `Wystąpił błąd podczas odczytu danych: ${error.message}`;
-                    document.getElementById('status-text').className = "text-center text-lg font-semibold mb-6 text-red-600";
+
+                    // Reset formularza
+                    getEl('opcja-wartosc').value = '';
+                    getEl('opcja-id').value = '';
+
+                    // Odśwież listę
+                    loadListOptions('wydane_przez', getEl('lista-opcji'));
                 }
-            });
+            };
 
-            // --- LOGIKA MODALI ---
 
-            // Otwieranie i zamykanie modali
-            modalButtons.openSzablony.addEventListener('click', () => { loadSzablony(); modals.szablony.classList.add('active'); });
-            modalButtons.closeSzablony.addEventListener('click', () => modals.szablony.classList.remove('active'));
-
-            // ZMIANA: Obsługa stałego przycisku zmiennych
-            modalButtons.openZmienne.addEventListener('click', () => { loadZmienne(); modals.zmienne.classList.add('active'); });
-            modalButtons.closeZmienne.addEventListener('click', () => { 
-                // Czyszczenie pól po zamknięciu
-                modalFields.zmiennaId.value = '';
-                modalFields.zmiennaNazwa.value = '';
-                modalFields.zmiennaOpis.value = '';
-                modalFields.zmiennaWartosc.value = '';
-                modals.zmienne.classList.remove('active'); 
-            });
-
-            modalButtons.openWydanePrzez.addEventListener('click', () => openListModal('wydane_przez', 'Zarządzaj Opcjami "Wydane Przez"'));
-            modalButtons.closeListy.addEventListener('click', () => modals.listy.classList.remove('active'));
-
-            function openListModal(collection, title) {
-                modalFields.currentListCollection = collection;
-                modalFields.listyTytul.textContent = title;
-                loadListOptions();
-                modals.listy.classList.add('active');
-            }
-
-            // Zarządzanie Szablonami (CRUD)
-            async function loadSzablony() {
-                // Dodano orderBy('nazwa') dla pewności
-                const snapshot = await db.collection('szablony').orderBy('nazwa').get();
-                modalFields.listaSzablonow.innerHTML = '';
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    const div = document.createElement('div');
-                    div.className = 'p-2 border-b flex justify-between items-center text-sm';
-                    div.innerHTML = `<span>${data.nazwa}</span>`;
-                    const editBtn = document.createElement('button');
-                    editBtn.textContent = 'Edytuj';
-                    editBtn.className = 'bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded-lg text-xs shadow-md transition duration-150';
-                    editBtn.onclick = () => {
-                        modalFields.szablonId.value = doc.id;
-                        modalFields.szablonNazwa.value = data.nazwa;
-                        modalFields.szablonTekst.value = data.tekst;
-                        
-                        // Ładowanie rozdzielonych pól
-                        modalFields.szablonWarunek1.value = data['warunek-1'] || '';
-                        modalFields.szablonOperator1.value = data['operator-1'] || '';
-                        modalFields.szablonWarunek2.value = data['warunek-2'] || '';
-                        modalFields.szablonOperator2.value = data['operator-2'] || '';
-                        modalFields.szablonWarunek3.value = data['warunek-3'] || '';
-                    };
-                    const deleteBtn = document.createElement('button');
-                    deleteBtn.textContent = 'Usuń';
-                    deleteBtn.className = 'ml-2 bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded-lg text-xs shadow-md transition duration-150';
-                    deleteBtn.onclick = async () => {
-                         // Zmieniono confirm() na console.log - symulacja
-                        if (true) { // Zawsze kontynuuj dla symulacji
-                            await db.collection('szablony').doc(doc.id).delete();
-                            loadSzablony();
-                        }
-                    };
-                    const btnContainer = document.createElement('div');
-                    btnContainer.appendChild(editBtn);
-                    btnContainer.appendChild(deleteBtn);
-                    div.appendChild(btnContainer);
-                    modalFields.listaSzablonow.appendChild(div);
-                });
-            }
-
-            modalButtons.saveSzablon.addEventListener('click', async () => {
-                const id = modalFields.szablonId.value;
-                const data = {
-                    nazwa: modalFields.szablonNazwa.value,
-                    tekst: modalFields.szablonTekst.value,
-                    // ZMIANA: Zapis rozdzielonych pól warunków
-                    'warunek-1': modalFields.szablonWarunek1.value.trim(),
-                    'operator-1': modalFields.szablonOperator1.value,
-                    'warunek-2': modalFields.szablonWarunek2.value.trim(),
-                    'operator-2': modalFields.szablonOperator2.value,
-                    'warunek-3': modalFields.szablonWarunek3.value.trim(),
-                };
-                
-                // Budowanie złożonego warunku weryfikacji (dla logiki)
-                let weryfikacja = '';
-                if (data['warunek-1']) {
-                    weryfikacja += data['warunek-1'];
-                    if (data['warunek-2'] && data['operator-1']) {
-                        weryfikacja += ` ${data['operator-1']} ${data['warunek-2']}`;
-                        if (data['warunek-3'] && data['operator-2']) {
-                            weryfikacja += ` ${data['operator-2']} ${data['warunek-3']}`;
-                        }
-                    }
-                }
-                
-                data.weryfikacja = weryfikacja;
-
-                if (id) {
-                    await db.collection('szablony').doc(id).set(data, { merge: true });
-                } else {
-                    await db.collection('szablony').add(data);
-                }
-                modalFields.szablonId.value = '';
-                modalFields.szablonNazwa.value = '';
-                modalFields.szablonTekst.value = '';
-                // Czyszczenie nowych pól
-                conditionFields.forEach(field => field.value = field.tagName === 'SELECT' ? '' : '');
-
-                loadSzablony();
-                generateUzasadnienie(); // Wywołaj po zapisie szablonu
-            });
-
-            // Zarządzanie Szablonami Zmiennych (CRUD)
-            async function loadZmienne() {
-                const snapshot = await db.collection('zmienne').get();
-                modalFields.listaZmiennych.innerHTML = '';
-                modalFields.zmienneWidgetContent.innerHTML = ''; // Czyszczenie widgetu
-                zmienneCache = {}; // Czyszczenie cache
-                 
-                let zmienneHtml = ''; // Bufor dla widgetu na stronie głównej
-                 
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    zmienneCache[data.nazwa] = data.wartosc; // Zapis do cache
-                    
-                    // HTML dla Modalu
-                    const divModal = document.createElement('div');
-                    divModal.className = 'p-2 border-b flex justify-between items-center text-sm';
-                    divModal.innerHTML = `<span><strong>{${data.nazwa}}</strong>: ${data.opis || data.wartosc.substring(0, 30) + '...'}</span>`;
-                     
-                    const editBtn = document.createElement('button');
-                    editBtn.textContent = 'Edytuj';
-                    editBtn.className = 'bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded-lg text-xs shadow-md transition duration-150';
-                    editBtn.onclick = () => {
-                        modalFields.zmiennaId.value = doc.id;
-                        modalFields.zmiennaNazwa.value = data.nazwa;
-                        modalFields.zmiennaOpis.value = data.opis || ''; // Ładowanie opisu
-                        modalFields.zmiennaWartosc.value = data.wartosc;
-                    };
-                    const deleteBtn = document.createElement('button');
-                    deleteBtn.textContent = 'Usuń';
-                    deleteBtn.className = 'ml-2 bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded-lg text-xs shadow-md transition duration-150';
-                    deleteBtn.onclick = async () => {
-                        if (true) {
-                            await db.collection('zmienne').doc(doc.id).delete();
-                            loadZmienne(); // Przeładowanie modalu i widgetu
-                            generateUzasadnienie();
-                        }
-                    };
-                     const btnContainer = document.createElement('div');
-                    btnContainer.appendChild(editBtn);
-                    btnContainer.appendChild(deleteBtn);
-                    divModal.appendChild(btnContainer);
-                    modalFields.listaZmiennych.appendChild(divModal);
-                    
-                    // HTML dla Widgetu
-                    zmienneHtml += `
-                        <div class="border-b pb-1">
-                            <p class="font-semibold text-sm text-gray-700">{${data.nazwa}}</p>
-                            <p class="text-xs text-gray-500">${data.opis || 'Brak opisu.'}</p>
-                        </div>
-                    `;
-
-                });
-                
-                modalFields.zmienneWidgetContent.innerHTML = zmienneHtml || '<p class="text-sm text-gray-500">Brak zdefiniowanych zmiennych niestandardowych.</p>';
-            }
-
-            modalButtons.saveZmienna.addEventListener('click', async () => {
-                const id = modalFields.zmiennaId.value;
-                 const data = {
-                    nazwa: modalFields.zmiennaNazwa.value.trim(),
-                    opis: modalFields.zmiennaOpis.value.trim(), // Zapis nowego pola
-                    wartosc: modalFields.zmiennaWartosc.value,
-                };
-                
-                if (!data.nazwa) {
-                    alert('Nazwa zmiennej jest wymagana!'); // Używam alert/console.log, ponieważ modalFields.statusText nie jest tu dostępny
-                    return;
-                }
-
-                if (id) {
-                    await db.collection('zmienne').doc(id).set(data, { merge: true });
-                } else {
-                    await db.collection('zmienne').add(data);
-                }
-                modalFields.zmiennaId.value = '';
-                modalFields.zmiennaNazwa.value = '';
-                modalFields.zmiennaOpis.value = '';
-                modalFields.zmiennaWartosc.value = '';
-                loadZmienne(); // Przeładowanie modalu i widgetu
-                generateUzasadnienie(); // Wywołaj po zapisie zmiennej
-            });
-
-             // Zarządzanie Listami (CRUD - tylko dla wydane_przez)
-            async function loadListOptions() {
-                const collection = modalFields.currentListCollection;
-                if (!collection) return;
-
-                const snapshot = await db.collection(collection).get();
-                modalFields.listaOpcji.innerHTML = '';
-                 snapshot.forEach(doc => {
-                    const data = doc.data();
-                    const div = document.createElement('div');
-                    div.className = 'p-2 border-b flex justify-between items-center text-sm';
-                    div.innerHTML = `<span>${data.wartosc}</span>`;
-                     const editBtn = document.createElement('button');
-                    editBtn.textContent = 'Edytuj';
-                    editBtn.className = 'bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded-lg text-xs shadow-md transition duration-150';
-                    editBtn.onclick = () => {
-                        modalFields.opcjaId.value = doc.id;
-                        modalFields.opcjaWartosc.value = data.wartosc;
-                    };
-                    const deleteBtn = document.createElement('button');
-                    deleteBtn.textContent = 'Usuń';
-                    deleteBtn.className = 'ml-2 bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded-lg text-xs shadow-md transition duration-150';
-                    deleteBtn.onclick = async () => {
-                         // Zmieniono confirm() na console.log - symulacja
-                        if (true) { // Zawsze kontynuuj dla symulacji
-                            await db.collection(collection).doc(doc.id).delete();
-                            loadListOptions();
-                            await loadAllListOptionsIntoSelects();
-                        }
-                    };
-                     const btnContainer = document.createElement('div');
-                    btnContainer.appendChild(editBtn);
-                    btnContainer.appendChild(deleteBtn);
-                    div.appendChild(btnContainer);
-                    modalFields.listaOpcji.appendChild(div);
-                });
-            }
-             modalButtons.saveOpcja.addEventListener('click', async () => {
-                 const collection = modalFields.currentListCollection;
-                if (!collection) return;
-
-                const id = modalFields.opcjaId.value;
-                const data = { wartosc: modalFields.opcjaWartosc.value };
-
-                if (id) {
-                    await db.collection(collection).doc(id).set(data, { merge: true });
-                } else {
-                    await db.collection(collection).add(data);
-                }
-                modalFields.opcjaId.value = '';
-                modalFields.opcjaWartosc.value = '';
-                loadListOptions();
-                await loadAllListOptionsIntoSelects();
-                generateUzasadnienie();
-            });
-
-             // Ładowanie opcji do selectów przy starcie
-            async function loadAllListOptionsIntoSelects() {
-                const wydanePrzezSnapshot = await db.collection('wydane_przez').get();
-                formElements.wydanePrzezLista.innerHTML = '';
-                wydanePrzezSnapshot.forEach(doc => {
-                    const option = document.createElement('option');
-                    option.value = doc.data().wartosc;
-                    option.textContent = doc.data().wartosc;
-                    formElements.wydanePrzezLista.appendChild(option);
-                });
-            }
-
-            // --- SILNIK GENEROWANIA UZASADNIEŃ ---
-            const allInputs = document.querySelectorAll('input, select, textarea');
-            allInputs.forEach(input => {
-                // Dodajemy nasłuchiwanie tylko dla elementów, które nie są polami dat/checkboxami
-                if (input.type !== 'checkbox' && !['data-zlozenia-wniosku', 'data-starego-orzeczenia', 'waznosc-starego-data', 'data-komisji', 'waznosc-nowego-data'].includes(input.id) && input.name !== 'data-zaswiadczenia') {
-                    input.addEventListener('change', generateUzasadnienie);
-                    input.addEventListener('keyup', generateUzasadnienie);
-                }
-            });
-            // Dodajemy nasłuchiwanie dla checkboxów (już były dodane w głównym bloku)
-            document.getElementById('punkt1-checkbox').addEventListener('change', generateUzasadnienie);
-            document.getElementById('punkt7').addEventListener('change', generateUzasadnienie);
-            document.getElementById('punkt8').addEventListener('change', generateUzasadnienie);
-            document.getElementById('waznosc-starego-trwale').addEventListener('change', generateUzasadnienie);
-            document.getElementById('waznosc-nowego-trwale').addEventListener('change', generateUzasadnienie);
-            document.getElementById('zaocznie').addEventListener('change', generateUzasadnienie);
-            document.getElementById('odmowa-wydania').addEventListener('change', generateUzasadnienie);
-
+            // --- GENEROWANIE UZASADNIENIA (Silnik Logiczny) ---
+            // Przywrócono pełną implementację regexów i pętli przetwarzania
+            // aby obsługiwać nested if/else, switch, i zmienne.
 
             async function generateUzasadnienie() {
-                // 1. Zbierz wszystkie dane z formularza, używając ID jako kluczy
-                const formData = {};
-                
-                for (const key in formElements) {
-                    const element = formElements[key];
-                    if (element && element.id && element.tagName) {
-                        const fieldName = element.id;
+                // 1. Pobierz surowe dane z formularza
+                const rawFormData = {};
+                formIds.forEach(id => rawFormData[id] = getEl(id).value);
+                Object.keys(checkboxes).forEach(k => rawFormData[k] = checkboxes[k].checked);
 
-                        if (element.type === 'checkbox') {
-                            formData[fieldName] = element.checked;
+                // Mapowanie specjalne dla zgodności z silnikiem (konwersja bool -> string 'true'/'false')
+                rawFormData['punkt1'] = getEl('punkt1-checkbox').checked ? 'true' : 'false';
+                rawFormData['punkt7'] = getEl('punkt7').checked ? 'true' : 'false';
+                rawFormData['punkt8'] = getEl('punkt8').checked ? 'true' : 'false';
+                rawFormData['odmowa-wydania'] = getEl('odmowa-wydania').checked ? 'true' : 'false';
+
+                // Kontekst surowy (formularz + nieprzetworzone zmienne z cache)
+                const rawFullContext = { ...rawFormData, ...zmienneCache };
+
+                // 2. Przetwórz ZMIENNE (np. _kpa) używając surowego kontekstu
+                // Rozwiązuje to zagnieżdżenia typu: _zmienna1 zawiera {plec}
+                const processedVars = {};
+                for (let key in zmienneCache) {
+                    // Używamy processTemplate na wartości zmiennej
+                    processedVars[key] = processTemplate(zmienneCache[key], rawFullContext);
+                }
+
+                // 3. Stwórz FINALNY kontekst (formularz + przetworzone zmienne)
+                const finalContext = { ...rawFormData, ...processedVars };
+
+                // 4. Znajdź pasujący szablon (sprawdzanie warunków)
+                let bestTemplate = "Brak spełnionych wymagań.";
+                const snap = await db.collection('szablony').orderBy('nazwa').get();
+
+                for (const doc of snap.docs) {
+                    const t = doc.data();
+
+                    // Budowanie warunku z 3 części
+                    let weryfikacja = '';
+                    const w1 = t['warunek-1'];
+                    const op1 = t['operator-1'];
+                    const w2 = t['warunek-2'];
+
+                    // Prosta logika łączenia warunków (kompatybilna ze starym kodem)
+                    if (w1) {
+                        if (w2 && op1) {
+                            weryfikacja = `${w1} ${op1} ${w2}`; // np. {plec}=='Pana' AND {wiek}=='dorosły'
                         } else {
-                            formData[fieldName] = element.value;
+                            weryfikacja = w1;
                         }
+                    }
+
+                    if (!weryfikacja) continue;
+
+                    // Ewaluacja warunku szablonu
+                    if (evaluateCondition(weryfikacja, rawFullContext)) {
+                        bestTemplate = t.tekst;
+                        break; // Pierwszy pasujący wygrywa
                     }
                 }
 
-                 // Poprawka: ręczne mapowanie dla nazw pól formularza używanych w szablonach
-                 // Zmiana: Konwersja booleanów na string 'true'/'false'
-                 formData['punkt1'] = formElements.punkt1Checkbox.checked ? 'true' : 'false';
-                 delete formData['punkt1-checkbox'];
+                // 5. Wygeneruj finalny tekst
+                const finalText = processTemplate(bestTemplate, finalContext);
+                getEl('wygenerowane-uzasadnienie').value = finalText;
+            }
 
-                 formData['punkt7'] = formElements.punkt7.checked ? 'true' : 'false';
-                 formData['punkt8'] = formElements.punkt8.checked ? 'true' : 'false';
-                 // Dodanie nowego checkboxa
-                 formData['odmowa-wydania'] = formElements.odmowaWydania.checked ? 'true' : 'false';
+            // --- ENGINE: Ewaluacja warunków (przywrócona z oryginału) ---
+            function evaluateCondition(condition, context) {
+                const varRegex = /\{([\w\-]+)\}/g;
 
+                // Zamiana operatorów tekstowych na JS
+                let jsCondition = condition.trim()
+                    .replace(/ OR /g, ' || ')
+                    .replace(/ AND /g, ' && ')
+                    .replace(/ XOR /g, ' != ');
 
-                 // Specjalne pola
-                const datyZaswiadczen = Array.from(formElements.datyZaswiadczenKontener.querySelectorAll('input[name="data-zaswiadczenia"]'))
-                                             .map(input => input.value)
-                                             .filter(value => value);
-                formData['daty-zaswiadczen'] = datyZaswiadczen.join(', ');
+                // Jeśli brak zmiennych, prosta ewaluacja
+                if (!varRegex.test(jsCondition)) {
+                    try { return new Function(`return ${jsCondition}`)(); } catch (e) { return false; }
+                }
 
+                // Podstawianie wartości zmiennych
+                let evaluatedCondition = jsCondition.replace(varRegex, (match, varName) => {
+                    let value = context[varName];
+                    if (value === undefined || value === null) value = "";
+                    else if (typeof value === 'boolean') return value ? "true" : "false";
+                    else if (typeof value === 'number') return value;
 
-                // 2. Użycie cache'u zmiennych niestandardowych (zmienneCache)
-                // W tym punkcie dane z formularza są łączone z danymi z cache'u
-                // Cache jest ładowany w loadZmienne()
-                const context = { ...formData, ...zmienneCache };
-                
-                // 4. Znajdź pasujący szablon
-                const szablonySnapshot = await db.collection('szablony').orderBy('nazwa').get();
-                let finalTekst = "Brak spełnionych wymagań.";
+                    value = String(value);
+                    // Dodaj cudzysłowy jeśli to nie liczba (ważne dla {plec} == 'Pana')
+                    if (value.match(/^-?\d+(\.\d+)?$/) === null) {
+                        return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+                    }
+                    return value;
+                });
 
-                for (const doc of szablonySnapshot.docs) {
-                    const szablon = doc.data();
-                    
-                    // Budowanie warunku weryfikacji z rozdzielonych pól (najnowsza zmiana)
-                    let weryfikacja = '';
-                    if (szablon['warunek-1']) {
-                        weryfikacja += szablon['warunek-1'];
-                        if (szablon['warunek-2'] && szablon['operator-1']) {
-                            weryfikacja += ` ${szablon['operator-1']} ${szablon['warunek-2']}`;
-                            if (szablon['warunek-3'] && szablon['operator-2']) {
-                                weryfikacja += ` ${szablon['operator-2']} ${szablon['warunek-3']}`;
+                try {
+                    return new Function(`return ${evaluatedCondition}`)();
+                } catch (e) {
+                    console.error(`Błąd w warunku: ${evaluatedCondition}`, e);
+                    return false;
+                }
+            }
+
+            // --- ENGINE: Przetwarzanie tekstu (przywrócone z oryginału) ---
+            function processTemplate(template, context) {
+                if (!template) return '';
+                let text = template;
+                let previousText = '';
+
+                // Regexy (zachowane z oryginału dla pełnej kompatybilności)
+                const inlineIfRegex = /\[if\s+((?:(?!\[if).)*?)\s+then\s+((?:(?!\[if).)*?)(?:\s+else\s+((?:(?!\[if).)*?))?\]/gs;
+                const ifElseRegex = /\[if\s+((?:(?!\[if).)*?)\]((?:(?!\[if).)*?)\[else\]((?:(?!\[if).)*?)\[endif\]/gs;
+                const ifRegex = /\[if\s+((?:(?!\[if).)*?)\]((?:(?!\[if).)*?)\[endif\]/gs;
+                const switchRegex = /\[switch\s+{([\w\-]+)}\s*\]([\s\S]*?)\[\/switch\]/gs;
+                const caseRegex = /\[case\s+(['"])(.*?)\1\s*\]([\s\S]*?)\[\/case\]/gs;
+                const defaultRegex = /\[default\]([\s\S]*?)\[\/default\]/gs;
+                const brRegex = /\[br\]/gi;
+
+                const stripQuotes = (str) => {
+                    if (!str) return '';
+                    const s = str.trim();
+                    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) return s.slice(1, -1);
+                    return s;
+                };
+
+                const replaceVars = (str) => {
+                    return str.replace(/{([\w\-]+)}/g, (match, varName) => {
+                        let value = context[varName];
+                        if (value === undefined || value === null) value = '';
+                        if (typeof value === 'boolean') return value ? 'true' : 'false';
+                        return String(value);
+                    });
+                };
+
+                // Pętla rozwiązująca zagnieżdżenia
+                while (text !== previousText) {
+                    previousText = text;
+
+                    // 1. Switch/Case
+                    text = text.replace(switchRegex, (match, varName, content) => {
+                        const varValue = context[varName] ? String(context[varName]) : '';
+                        let replacement = '';
+                        let found = false;
+                        let defaultContent = '';
+
+                        const defaultMatch = content.match(defaultRegex);
+                        if (defaultMatch) defaultContent = defaultMatch[1];
+
+                        let caseMatch;
+                        // Reset regex lastIndex
+                        const caseReLocal = new RegExp(caseRegex);
+                        while ((caseMatch = caseReLocal.exec(content)) !== null) {
+                            if (varValue === caseMatch[2]) {
+                                replacement = caseMatch[3];
+                                found = true;
+                                break;
                             }
                         }
-                    }
+                        return found ? replacement : defaultContent;
+                    });
 
-                    if (!weryfikacja) {
-                        continue;
-                    }
+                    // 2. Inline If (if...then...else)
+                    text = text.replace(inlineIfRegex, (match, condition, thenContent, elseContent) => {
+                        return evaluateCondition(condition.trim(), context) ? stripQuotes(thenContent) : (elseContent ? stripQuotes(elseContent) : '');
+                    });
 
-                    try {
-                        // Sprawdzanie warunku
-                        if (evaluateCondition(weryfikacja, context)) {
-                            finalTekst = szablon.tekst;
-                            break;
-                        }
-                    } catch (e) {
-                        console.error(`Błąd w warunku weryfikacji szablonu "${szablon.nazwa}" (${weryfikacja}):`, e);
-                    }
+                    // 3. Block If-Else ([if]...[else]...[endif])
+                    text = text.replace(ifElseRegex, (match, condition, ifContent, elseContent) => {
+                        return evaluateCondition(condition.trim(), context) ? ifContent : elseContent;
+                    });
+
+                    // 4. Block If ([if]...[endif])
+                    text = text.replace(ifRegex, (match, condition, content) => {
+                        return evaluateCondition(condition.trim(), context) ? content : '';
+                    });
+
+                    // 5. Zmienne
+                    text = replaceVars(text);
+
+                    // 6. [br]
+                    text = text.replace(brRegex, '\n');
                 }
-                
-                // 5. Przetwórz tekst szablonu (zmienne i warunki if)
-                const processedText = processTemplate(finalTekst, context);
-                formElements.wygenerowaneUzasadnienie.value = processedText;
-            }
-
-            function evaluateCondition(condition, context) {
-                 // Używamy regexa, który łapie nazwy ze słowami i myślnikami: {nazwa-pola}
-                 const varRegex = /\{([\w\-]+)\}/g;
-                 
-                 // 1. Zastąp operatory logiczne (OR, AND, XOR) operatorami JS
-                 let jsCondition = condition.trim()
-                     .replace(/ OR /g, ' || ')
-                     .replace(/ AND /g, ' && ')
-                     .replace(/ XOR /g, ' != '); // W kontekście booleana/stringa, XOR to != (różne)
-                 
-                 // 2. Sprawdzamy, czy condition zawiera zmienne
-                 if (!varRegex.test(jsCondition)) {
-                     // Jeśli warunek nie zawiera zmiennych, ewaluujemy go bezpośrednio
-                     try {
-                        return new Function(`return ${jsCondition}`)();
-                     } catch(e) {
-                         console.error("Błąd ewaluacji prostego warunku:", e);
-                         return false;
-                     }
-                 }
-
-                 // 3. Zastąp zmienne w warunku ich wartościami z kontekstu.
-                 let evaluatedCondition = jsCondition.replace(varRegex, (match, varName) => {
-                     let value = context[varName];
-                     if (value === undefined || value === null) {
-                         value = "";
-                     } else if (typeof value === 'boolean') {
-                          // Konwersja booleana na string 'true'/'false'
-                          return value ? "'true'" : "'false'";
-                     } else if (typeof value === 'number') {
-                         return value;
-                     }
-                     
-                     value = String(value);
-
-                     // Upewnij się, że stringi są ujęte w cudzysłowy w JS (np. 'aaa' == 'aaa')
-                     // Zmieniona logika, aby ująć w cudzysłowy wszystkie stringi,
-                     // chyba że są to liczby (które mogą być już w stringu).
-                     if (value.match(/^-?\d+(\.\d+)?$/) === null) { // Jeśli nie wygląda jak sama liczba
-                         // Użycie pojedyńczych cudzysłowów dla warunków
-                         return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`; 
-                     }
-                     
-                     return value;
-                 });
-
-                 // 4. Bezpieczna Ewaluacja
-                 try {
-                     return new Function(`return ${evaluatedCondition}`)();
-                 } catch (e) {
-                     console.error(`Błąd w warunku po podstawieniu: ${evaluatedCondition}`, e);
-                     return false;
-                 }
-            }
-
-
-            function processTemplate(template, context) {
-                let text = template;
-
-                // 1. Obsługa skróconego formatu: [if warunek then "treść" else "inna treść"]
-                const inlineIfRegex = /\[if\s+(.*?)\s+then\s+(['"].*?['"])(?:\s+else\s+(['"].*?['"]))?\]/gs;
-
-                 text = text.replace(inlineIfRegex, (match, condition, ifContentWithQuotes, elseContentWithQuotes) => {
-                    // Usuwamy cudzysłowy z treści do wyświetlenia
-                    const ifContent = ifContentWithQuotes.slice(1, -1); 
-                    const elseContent = elseContentWithQuotes ? elseContentWithQuotes.slice(1, -1) : '';
-
-                    try {
-                        // Sprawdzamy warunek. evaluateCondition podmieni zmienne wewnątrz warunku {zmienna}
-                        // i zamieni operatory OR/AND/XOR na JS (||, &&, !=).
-                        if (evaluateCondition(condition.trim(), context)) {
-                            return ifContent;
-                        } else {
-                            return elseContent;
-                        }
-                    } catch (e) {
-                        console.error(`Błąd w przetwarzaniu warunku inline [if-then-else ${condition}]:`, e);
-                        return '';
-                    }
-                });
-
-                
-                // 2. Obsługa standardowych bloków: [if warunek]...[else]...[endif]
-                
-                // Wersja if-else: [if warunek]...[else]...[endif]
-                const ifElseRegex = /\[if\s+([^\]]+)\](.*?)\[else\](.*?)\[endif\]/gs;
-                 text = text.replace(ifElseRegex, (match, condition, ifContent, elseContent) => {
-                    try {
-                        if (evaluateCondition(condition.trim(), context)) {
-                            return ifContent;
-                        } else {
-                            return elseContent;
-                        }
-                    } catch (e) {
-                        console.error(`Błąd w przetwarzaniu warunku [if-else ${condition}]:`, e);
-                        return '';
-                    }
-                });
-                
-                // Wersja if-endif (bez else): [if warunek]...[endif]
-                const ifRegex = /\[if\s+([^\]]+)\](.*?)\[endif\]/gs;
-                text = text.replace(ifRegex, (match, condition, content) => {
-                    try {
-                        if (evaluateCondition(condition.trim(), context)) {
-                            return content;
-                        } else {
-                            return '';
-                        }
-                    } catch (e) {
-                        console.error(`Błąd w przetwarzaniu warunku [if ${condition}]:`, e);
-                        return '';
-                    }
-                });
-
-                // 3. Przetwarzanie zmiennych {} (po przetworzeniu wszystkich warunków)
-                text = text.replace(/{([\w\-]+)}/g, (match, varName) => {
-                    let value = context[varName];
-                    if (value === undefined || value === null) {
-                        value = '';
-                    }
-                    if (typeof value === 'boolean') {
-                        return value ? 'true' : 'false';
-                    }
-                    return String(value);
-                });
 
                 return text;
             }
 
-            // Ostatni krok inicjalizacji
-            document.addEventListener('DOMContentLoaded', () => {
-                // Ładowanie zmiennych, a następnie reszty danych
-                loadZmienne().then(() => {
-                    if (auth.currentUser) {
-                        loadAllListOptionsIntoSelects().then(generateUzasadnienie);
-                    }
-                });
+            // Initial loads
+            Promise.all([loadZmienne(), loadListOptions('wydane_przez', document.createElement('div')), loadCasesList()]).then(() => {
+                getEl('wydane-przez-lista').value = "Powiatowy Zespół ds. Orzekania o Niepełnosprawności w Nowym Dworze Mazowieckim";
+                console.log("Ready");
+                generateUzasadnienie();
             });
-            
-            // Wymuś załadowanie listy po inicjalizacji
-            loadAllListOptionsIntoSelects();
-        } // Koniec initializeAppData
+        }
+
     </script>
 </body>
+
 </html>
