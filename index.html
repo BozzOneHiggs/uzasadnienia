@@ -5,12 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Generator Uzasadnień v2.7 (Auto-Declension)</title>
-    <!-- Tailwind CSS Utility Classes -->
+    <!-- Tailwind CSS (Minimal usage for structure if needed, but styling is now largely Custom CSS) -->
+    <!-- Keeping Tailwind for grid system and utilities not yet replaced, but overriding colors/styles -->
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
     <!-- Font Awesome for Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono&display=swap" rel="stylesheet">
     <!-- Custom Styles -->
     <link rel="stylesheet" href="styles.css">
 
@@ -25,14 +26,15 @@
     <!-- TOP NAVBAR -->
     <nav class="top-navbar">
         <div class="flex items-center space-x-4">
-            <div class="text-xl font-bold text-blue-600 hidden sm:block"><i
-                    class="fas fa-file-medical-alt mr-2"></i>Generator</div>
+            <div class="text-xl font-bold text-blue-600 hidden sm:block" style="color: var(--md-sys-color-primary);">
+                <i class="fas fa-file-medical-alt mr-2"></i>Generator
+            </div>
             <button id="toggle-left-sidebar" class="p-2 rounded hover:bg-gray-100 text-gray-600"
                 title="Pokaż/Ukryj Panel Wyszukiwania">
                 <i class="fas fa-bars"></i> <span class="hidden sm:inline">Sprawy</span>
             </button>
             <!-- NOWY PRZYCISK: NOWA SPRAWA -->
-            <button id="nowa-sprawa-btn" class="btn-success px-3 py-1 text-sm shadow-sm">
+            <button id="nowa-sprawa-btn" class="btn-success">
                 <i class="fas fa-plus mr-1"></i> Nowa Sprawa
             </button>
             <p id="status-text" class="hidden lg:block text-gray-500 text-sm ml-4">Łączenie...</p>
@@ -41,18 +43,19 @@
         <!-- CENTER: Data Check -->
         <div class="hidden md:flex items-center mx-4">
             <input type="date" id="data-komisji-check"
-                class="w-40 text-center text-sm border border-gray-300 rounded px-2 py-1 shadow-inner bg-yellow-50 focus:bg-white transition-colors"
+                class="w-40 text-center text-sm"
+                style="height: 36px;"
                 title="Wybierz datę, aby porównać z polem w formularzu">
         </div>
 
         <div class="flex items-center space-x-3">
-            <button id="zarzadzaj-szablonami-btn" class="btn-purple text-xs px-3 py-1 shadow-sm">
+            <button id="zarzadzaj-szablonami-btn" class="btn-purple text-xs">
                 <i class="fas fa-edit mr-1"></i> Szablony
             </button>
             <button id="zarzadzaj-zmiennymi-btn" class="btn-secondary text-xs">
                 <i class="fas fa-cog mr-1"></i> Zmienne
             </button>
-            <button id="toggle-right-sidebar" class="p-2 rounded hover:bg-gray-100 text-gray-600 border border-gray-300"
+            <button id="toggle-right-sidebar" class="p-2 rounded hover:bg-gray-100 text-gray-600"
                 title="Pokaż/Ukryj Panel Zmiennych">
                 <i class="fas fa-columns"></i> <span class="hidden sm:inline">Panel Zmiennych</span>
             </button>
@@ -62,7 +65,7 @@
     <!-- MAIN LAYOUT CONTAINER -->
     <div class="layout-container">
 
-        <!-- LEFT SIDEBAR: SEARCH (ZMIANA: Dodano klasę 'collapsed') -->
+        <!-- LEFT SIDEBAR: SEARCH -->
         <aside id="left-sidebar" class="sidebar collapsed">
             <div class="sidebar-header">
                 <span><i class="fas fa-search mr-2"></i>Baza Spraw <span id="cases-count"
@@ -70,7 +73,7 @@
                 <button id="refresh-cases-btn" class="text-blue-500 hover:text-blue-700 text-xs"><i
                         class="fas fa-sync"></i></button>
             </div>
-            <div class="sidebar-content bg-gray-50">
+            <div class="sidebar-content">
                 <div class="mb-3">
                     <label for="search-cases-input" class="sr-only">Szukaj</label>
                     <div class="relative">
@@ -88,7 +91,7 @@
 
         <!-- CENTER CONTENT: FORM -->
         <main class="main-content">
-            <div class="max-w-5xl mx-auto space-y-4">
+            <div class="max-w-5xl mx-auto space-y-6"> <!-- Increased spacing -->
 
                 <!-- FORMULARZ GŁÓWNY -->
                 <div class="bg-white">
@@ -96,14 +99,14 @@
                         <h2>1. Dane Wniosku i Osoby</h2>
                         <i class="fas fa-chevron-down text-gray-400 transition-transform transform"></i>
                     </div>
-                    <div id="wniosek-content" class="section-content grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div id="wniosek-content" class="section-content grid grid-cols-1 md:grid-cols-4 gap-4">
 
                         <!-- Wiersz 1: Nr Sprawy i Wiek -->
                         <div class="md:col-span-2">
                             <label for="numer-sprawy">Numer sprawy (ID)</label>
-                            <div class="flex space-x-2">
-                                <input type="text" id="numer-sprawy" value="ZN.8321." class="font-mono">
-                                <button id="wyszukaj-btn" class="btn-primary px-3" title="Pobierz dane"><i
+                            <div class="flex space-x-2 items-center">
+                                <input type="text" id="numer-sprawy" value="ZN.8321." class="font-mono flex-1">
+                                <button id="wyszukaj-btn" class="btn-primary" title="Pobierz dane" style="height: 48px; min-width: 48px; padding: 0;"><i
                                         class="fas fa-download"></i></button>
                             </div>
                         </div>
@@ -117,7 +120,7 @@
                         </div>
 
                         <!-- Wiersz 2: Osoba -->
-                        <div class="md:col-span-2 grid grid-cols-2 gap-2">
+                        <div class="md:col-span-2 grid grid-cols-2 gap-4">
                             <div>
                                 <label for="plec">Osoba (Mianownik)</label>
                                 <select id="plec">
@@ -151,10 +154,10 @@
                         </div>
                         <div class="md:col-span-2">
                             <label for="imie-nazwisko-biernik">Imię i Nazwisko (Biernik - kogo?)</label>
-                            <div class="flex space-x-2">
-                                <input type="text" id="imie-nazwisko-biernik" placeholder="Jana Kowalskiego">
-                                <button id="auto-odmiana-btn" class="btn-primary px-3 py-1 text-xs"
-                                    title="Automatycznie odmień (beta)">
+                            <div class="flex space-x-2 items-center">
+                                <input type="text" id="imie-nazwisko-biernik" placeholder="Jana Kowalskiego" class="flex-1">
+                                <button id="auto-odmiana-btn" class="btn-primary px-3"
+                                    title="Automatycznie odmień (beta)" style="height: 48px; min-width: 48px; padding: 0;">
                                     <i class="fas fa-magic"></i>
                                 </button>
                             </div>
@@ -171,7 +174,7 @@
                         <h2>2. Poprzednie Orzeczenie</h2>
                         <i class="fas fa-chevron-down text-gray-400 transition-transform transform"></i>
                     </div>
-                    <div id="poprzednie-content" class="section-content grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div id="poprzednie-content" class="section-content grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="md:col-span-1">
                             <label for="rodzaj-decyzji">Rodzaj dokumentu</label>
                             <select id="rodzaj-decyzji">
@@ -190,9 +193,9 @@
 
                         <div class="md:col-span-3">
                             <label for="wydane-przez-lista">Wydane przez</label>
-                            <div class="flex space-x-2">
+                            <div class="flex space-x-2 items-center">
                                 <select id="wydane-przez-lista" class="flex-1"></select>
-                                <button id="zarzadzaj-wydane-przez" class="btn-primary text-xs px-2">Edytuj</button>
+                                <button id="zarzadzaj-wydane-przez" class="btn-primary" style="height: 48px; padding: 0 16px;">Edytuj</button>
                             </div>
                         </div>
 
@@ -212,8 +215,8 @@
                                 <label for="waznosc-starego-data">Data ważności</label>
                                 <input type="text" id="waznosc-starego-data" placeholder="dd.mm.rrrr">
                             </div>
-                            <div class="pb-2">
-                                <label class="inline-flex items-center">
+                            <div class="pb-3 pl-2">
+                                <label class="inline-flex items-center" style="margin-bottom: 0;">
                                     <input type="checkbox" id="waznosc-starego-trwale">
                                     <span class="ml-2 text-sm">Na stałe</span>
                                 </label>
@@ -225,7 +228,6 @@
                             <label for="utrata-waznosci" class="text-red-700">Utrata ważności (Auto)</label>
                             <input type="text" id="utrata-waznosci" readonly class="bg-white text-red-700 font-bold">
                         </div>
-                        <!-- Usunięto stąd sekcję pogorszenie-w-ramach -->
                     </div>
                 </div>
 
@@ -235,7 +237,7 @@
                         <h2>3. Aktualna Decyzja i Uzasadnienie</h2>
                         <i class="fas fa-chevron-down text-gray-400 transition-transform transform"></i>
                     </div>
-                    <div id="decyzja-content" class="section-content grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div id="decyzja-content" class="section-content grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div class="md:col-span-1">
                             <label for="data-komisji">Data komisji</label>
                             <input type="text" id="data-komisji" placeholder="dd.mm.rrrr">
@@ -250,7 +252,7 @@
                             </select>
                         </div>
 
-                        <div class="md:col-span-2 grid grid-cols-2 gap-2">
+                        <div class="md:col-span-2 grid grid-cols-2 gap-4">
                             <div>
                                 <label for="daty-zaswiadczen">Daty zaświadczeń</label>
                                 <input type="text" id="daty-zaswiadczen">
@@ -262,7 +264,7 @@
                         </div>
 
                         <!-- Status checkboxy -->
-                        <div class="md:col-span-4 flex flex-wrap gap-4 p-2 bg-gray-50 rounded border border-gray-200">
+                        <div class="md:col-span-4 flex flex-wrap gap-4 p-4 bg-gray-50 rounded border border-gray-100 items-center">
                             <label class="inline-flex items-center">
                                 <input type="checkbox" id="zaocznie">
                                 <span class="ml-2 text-sm">Zaocznie</span>
@@ -290,8 +292,8 @@
                                 <label for="waznosc-nowego-data">Ważność orzeczenia</label>
                                 <input type="text" id="waznosc-nowego-data" placeholder="dd.mm.rrrr">
                             </div>
-                            <div class="pb-2">
-                                <label class="inline-flex items-center">
+                            <div class="pb-3 pl-2">
+                                <label class="inline-flex items-center" style="margin-bottom: 0;">
                                     <input type="checkbox" id="waznosc-nowego-trwale">
                                     <span class="ml-2 text-sm">Na stałe</span>
                                 </label>
@@ -299,7 +301,7 @@
                         </div>
 
                         <!-- Wskazania i Symbole -->
-                        <div class="md:col-span-2 border border-gray-200 rounded p-2">
+                        <div class="md:col-span-2 border border-gray-100 rounded p-4">
                             <label class="mb-2 block border-b pb-1">Wskazania</label>
                             <div class="flex gap-4">
                                 <label class="inline-flex items-center"><input type="checkbox"
@@ -310,7 +312,7 @@
                                         class="ml-1 text-sm font-normal">Pkt 8</span></label>
                             </div>
                         </div>
-                        <div class="md:col-span-2 border border-gray-200 rounded p-2">
+                        <div class="md:col-span-2 border border-gray-100 rounded p-4">
                             <label class="mb-2 block border-b pb-1">Symbole przyczyn</label>
                             <div class="grid grid-cols-3 gap-2">
                                 <select id="symbol-1">
@@ -372,9 +374,9 @@
 
                 <!-- Action Bar -->
                 <div
-                    class="flex justify-between items-center bg-white p-3 rounded shadow-sm sticky bottom-0 border-t z-10">
+                    class="flex justify-between items-center bg-white p-4 rounded shadow-sm sticky bottom-0 z-10">
                     <div class="text-xs text-gray-500">Upewnij się, że dane są poprawne przed zapisem.</div>
-                    <button id="zapisz" class="btn-success px-8 py-2 shadow-lg"><i class="fas fa-save mr-2"></i>ZAPISZ
+                    <button id="zapisz" class="btn-success px-8 py-2"><i class="fas fa-save mr-2"></i>ZAPISZ
                         DANE</button>
                 </div>
 
@@ -382,7 +384,7 @@
             </div>
         </main>
 
-        <!-- RIGHT SIDEBAR: VARIABLES (ZMIANA: Dodano klasę 'collapsed') -->
+        <!-- RIGHT SIDEBAR: VARIABLES -->
         <aside id="right-sidebar" class="sidebar right collapsed">
             <div class="sidebar-header">
                 <span><i class="fas fa-code mr-2"></i>Podgląd Zmiennych</span>
@@ -399,7 +401,7 @@
 
     <!-- FLOATING GENERATED TEXT WINDOW (LEFT) -->
     <div id="floating-generated-text"
-        class="hidden xl:block bg-white border border-gray-200 shadow-lg rounded-lg p-2 fixed left-4 top-64 z-40 opacity-90 hover:opacity-100 transition-opacity">
+        class="hidden xl:block fixed left-4 top-64 z-40 opacity-90 hover:opacity-100 transition-opacity">
         <h3 class="font-bold text-gray-700 border-b pb-1 mb-1 text-[10px] uppercase tracking-wider">Wygenerowane
             Uzasadnienie</h3>
         <textarea id="wygenerowane-uzasadnienie" rows="25" readonly
@@ -409,7 +411,7 @@
 
     <!-- FLOATING INFO WINDOW (MOVED TO LEFT, ABOVE GENERATED TEXT) -->
     <div id="floating-info-window"
-        class="hidden xl:block bg-white border border-gray-200 shadow-lg rounded-lg p-4 fixed left-4 top-24 z-40 opacity-90 hover:opacity-100 transition-opacity text-xs">
+        class="hidden xl:block fixed left-4 top-24 z-40 opacity-90 hover:opacity-100 transition-opacity text-xs">
         <h3 class="font-bold text-gray-700 border-b pb-2 mb-2 uppercase tracking-wider">Podgląd Danych</h3>
         <div class="grid grid-cols-3 gap-4">
             <div>
@@ -1168,10 +1170,21 @@
             const openModal = (id) => document.getElementById(id).classList.remove('hidden');
             const closeModal = (id) => document.getElementById(id).classList.add('hidden');
 
-            getEl('zarzadzaj-zmiennymi-btn').onclick = () => { loadZmienne(); openModal('modal-zmienne'); };
+            // ZMIANA: Toggle Logic (Otwórz/Zamknij przyciskiem)
+            const toggleModal = (id, loadFunc) => {
+                const m = getEl(id);
+                if (m.classList.contains('hidden')) {
+                    if (loadFunc) loadFunc();
+                    m.classList.remove('hidden');
+                } else {
+                    m.classList.add('hidden');
+                }
+            };
+
+            getEl('zarzadzaj-zmiennymi-btn').onclick = () => toggleModal('modal-zmienne', loadZmienne);
             getEl('zamknij-zmienne-btn').onclick = () => closeModal('modal-zmienne');
 
-            getEl('zarzadzaj-szablonami-btn').onclick = () => { loadSzablony(); openModal('modal-szablony'); };
+            getEl('zarzadzaj-szablonami-btn').onclick = () => toggleModal('modal-szablony', loadSzablony);
             getEl('zamknij-szablony-btn').onclick = () => closeModal('modal-szablony');
 
             getEl('zarzadzaj-wydane-przez').onclick = () => {
